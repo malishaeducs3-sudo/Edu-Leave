@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Edu-Leave Launcher</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand-row">
+        <span class="brand-badge">Edu-Leave</span>
+        <span class="version-tag">Portal</span>
+      </div>
+
+      <h1 class="title">Leave Management System</h1>
+      <p class="subtitle">
+        Open your team leave portal in a dedicated browser tab to apply for leave or review requests.
+      </p>
+
+      <button id="open-portal-btn" class="primary-btn" type="button">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 3h6v6" />
+          <path d="M10 14 21 3" />
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+        </svg>
+        <span>Open Leave Portal</span>
+      </button>
+
+      <div class="role-row" aria-label="Quick role shortcuts">
+        <button class="role-btn" type="button" data-role="employee">Employee</button>
+        <button class="role-btn" type="button" data-role="team_lead">Team Lead</button>
+        <button class="role-btn" type="button" data-role="hr">HR Office</button>
+      </div>
+
+      <details class="settings-box">
+        <summary class="settings-toggle">Custom Hosted URL (Optional)</summary>
+        <div class="settings-body">
+          <label class="url-label" for="custom-url-input">
+            Leave empty to open the built-in offline portal, or enter your published web URL:
+          </label>
+          <input
+            id="custom-url-input"
+            class="url-input"
+            type="url"
+            placeholder="https://your-leave-portal.vercel.app"
+          />
+          <div class="settings-actions">
+            <button id="save-url-btn" class="save-btn" type="button">Save URL</button>
+            <button id="reset-url-btn" class="clear-btn" type="button">Use Built-in</button>
+          </div>
+          <p id="status-msg" class="status-msg" aria-live="polite"></p>
+        </div>
+      </details>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

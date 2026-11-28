@@ -1,0 +1,6 @@
+{
+  "name": "Leave. — Leave Management CRM",
+  "description": "Multi-role leave management CRM with employee leave applications, team leader review, HR final approval, and a four-week team calendar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

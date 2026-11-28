@@ -1,0 +1,590 @@
+import { useEffect, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import {
+  Employee,
+  LeaveQuota,
+  LeaveRequest,
+  LeaveRule,
+  LeaveType,
+  NavTab,
+  PublicHoliday,
+  UserRole,
+} from './types/leave';
+import {
+  HR_PIN,
+  INITIAL_DEPARTMENTS,
+  INITIAL_EMPLOYEES,
+  INITIAL_LEAVE_RULES,
+  INITIAL_PUBLIC_HOLIDAYS,
+  INITIAL_REQUESTS,
+  TEAM_LEAD_PIN,
+} from './data/seedData';
+import { Header } from './components/Header';
+import { EmployeeOverview } from './components/EmployeeOverview';
+import { PinGate } from './components/PinGate';
+import { TeamLeadView } from './components/TeamLeadView';
+import { HrView } from './components/HrView';
+
+const STORAGE_KEY = 'leave_crm_state_v3';
+const SESSION_KEY = 'edu_leave_device_session_v1';
+
+interface PersistedState {
+  employees: Employee[];
+  departments: string[];
+  requests: LeaveRequest[];
+  holidays: PublicHoliday[];
+  leaveRules: LeaveRule[];
+  portfolioNotes: Record<string, string>;
+  activeEmployeeId: string;
+  teamLeadPin?: string;
+  hrPin?: string;
+}
+
+interface DeviceSession {
+  role?: UserRole;
+  teamLeadUnlocked?: boolean;
+  hrUnlocked?: boolean;
+}
+
+function makeInitials(name: string): string {
+  const parts = name
+    .replace(/\./g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'EM';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function loadPersistedState(): PersistedState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PersistedState>;
+      if (Array.isArray(parsed.requests) && Array.isArray(parsed.holidays)) {
+        const emps =
+          Array.isArray(parsed.employees) && parsed.employees.length > 0
+            ? parsed.employees
+            : INITIAL_EMPLOYEES;
+        return {
+          employees: emps,
+          departments:
+            Array.isArray(parsed.departments) && parsed.departments.length > 0
+              ? parsed.departments
+              : INITIAL_DEPARTMENTS,
+          requests: parsed.requests,
+          holidays: parsed.holidays,
+          leaveRules: Array.isArray(parsed.leaveRules)
+            ? parsed.leaveRules
+            : INITIAL_LEAVE_RULES,
+          portfolioNotes:
+            parsed.portfolioNotes && typeof parsed.portfolioNotes === 'object'
+              ? parsed.portfolioNotes
+              : {},
+          activeEmployeeId: parsed.activeEmployeeId || 'EMP-001',
+          teamLeadPin:
+            typeof parsed.teamLeadPin === 'string' &&
+            parsed.teamLeadPin.trim() &&
+            parsed.teamLeadPin.trim() !== '1111'
+              ? parsed.teamLeadPin.trim()
+              : TEAM_LEAD_PIN,
+          hrPin:
+            typeof parsed.hrPin === 'string' &&
+            parsed.hrPin.trim() &&
+            parsed.hrPin.trim() !== '2222'
+              ? parsed.hrPin.trim()
+              : HR_PIN,
+        };
+      }
+    }
+  } catch {
+    // Ignore invalid storage
+  }
+  return {
+    employees: INITIAL_EMPLOYEES,
+    departments: INITIAL_DEPARTMENTS,
+    requests: INITIAL_REQUESTS,
+    holidays: INITIAL_PUBLIC_HOLIDAYS,
+    leaveRules: INITIAL_LEAVE_RULES,
+    portfolioNotes: {},
+    activeEmployeeId: 'EMP-001',
+    teamLeadPin: TEAM_LEAD_PIN,
+    hrPin: HR_PIN,
+  };
+}
+
+function loadInitialEntryState(): {
+  role: UserRole;
+  teamLeadUnlocked: boolean;
+  hrUnlocked: boolean;
+} {
+  let saved: DeviceSession = {};
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (raw) {
+      saved = JSON.parse(raw) as DeviceSession;
+    }
+  } catch {
+    saved = {};
+  }
+
+  let paramPortal = '';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    paramPortal = (params.get('portal') || params.get('role') || '').trim().toLowerCase();
+  } catch {
+    paramPortal = '';
+  }
+
+  const savedLead = Boolean(saved.teamLeadUnlocked);
+  const savedHr = Boolean(saved.hrUnlocked);
+
+  if (paramPortal === 'hr') {
+    return { role: 'hr', teamLeadUnlocked: savedLead, hrUnlocked: savedHr };
+  }
+  if (paramPortal === 'lead' || paramPortal === 'team_lead') {
+    return { role: 'team_lead', teamLeadUnlocked: savedLead, hrUnlocked: savedHr };
+  }
+  if (paramPortal === 'employee') {
+    return { role: 'employee', teamLeadUnlocked: savedLead, hrUnlocked: savedHr };
+  }
+
+  // No URL param: open remembered leadership dashboard if unlocked, otherwise Employee view
+  if (saved.role === 'hr' && savedHr) {
+    return { role: 'hr', teamLeadUnlocked: savedLead, hrUnlocked: true };
+  }
+  if (saved.role === 'team_lead' && savedLead) {
+    return { role: 'team_lead', teamLeadUnlocked: true, hrUnlocked: savedHr };
+  }
+
+  return { role: 'employee', teamLeadUnlocked: savedLead, hrUnlocked: savedHr };
+}
+
+function persistDeviceSession(session: DeviceSession) {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export default function App() {
+  const initial = loadPersistedState();
+  const initialEntry = loadInitialEntryState();
+
+  const [employees, setEmployees] = useState<Employee[]>(initial.employees);
+  const [departments, setDepartments] = useState<string[]>(initial.departments);
+  const [requests, setRequests] = useState<LeaveRequest[]>(initial.requests);
+  const [holidays, setHolidays] = useState<PublicHoliday[]>(initial.holidays);
+  const [leaveRules, setLeaveRules] = useState<LeaveRule[]>(initial.leaveRules);
+  const [portfolioNotes, setPortfolioNotes] = useState<Record<string, string>>(
+    initial.portfolioNotes
+  );
+  const [activeEmployeeId, setActiveEmployeeId] = useState<string>(initial.activeEmployeeId);
+  const [teamLeadPin, setTeamLeadPin] = useState<string>(initial.teamLeadPin || TEAM_LEAD_PIN);
+  const [hrPin, setHrPin] = useState<string>(initial.hrPin || HR_PIN);
+
+  const [role, setRole] = useState<UserRole>(initialEntry.role);
+  const [activeTab, setActiveTab] = useState<NavTab>('primary');
+  const [teamLeadUnlocked, setTeamLeadUnlocked] = useState(initialEntry.teamLeadUnlocked);
+  const [hrUnlocked, setHrUnlocked] = useState(initialEntry.hrUnlocked);
+
+  useEffect(() => {
+    try {
+      const payload: PersistedState = {
+        employees,
+        departments,
+        requests,
+        holidays,
+        leaveRules,
+        portfolioNotes,
+        activeEmployeeId,
+        teamLeadPin,
+        hrPin,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    employees,
+    departments,
+    requests,
+    holidays,
+    leaveRules,
+    portfolioNotes,
+    activeEmployeeId,
+    teamLeadPin,
+    hrPin,
+  ]);
+
+  const activeEmployee =
+    employees.find((e) => e.id === activeEmployeeId) || employees[0];
+
+  const handleRoleChange = (nextRole: UserRole) => {
+    setRole(nextRole);
+    setActiveTab('primary');
+    persistDeviceSession({
+      role: nextRole,
+      teamLeadUnlocked,
+      hrUnlocked,
+    });
+    try {
+      const url = new URL(window.location.href);
+      if (nextRole === 'employee') {
+        url.searchParams.delete('portal');
+        url.searchParams.delete('role');
+      } else {
+        url.searchParams.set('portal', nextRole === 'team_lead' ? 'lead' : 'hr');
+        url.searchParams.delete('role');
+      }
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore history API errors
+    }
+  };
+
+  const handleTabChange = (nextTab: NavTab) => {
+    if (role === 'employee' && nextTab === 'calendar') {
+      setActiveTab('primary');
+      return;
+    }
+    setActiveTab(nextTab);
+  };
+
+  const handleSubmitLeave = (payload: {
+    leaveType: LeaveType;
+    dates: string[];
+    reason: string;
+    mode?: 'regular' | 'replace';
+    replaceDutyDate?: string;
+    coveringOfficerId?: string;
+    coveringOfficerName?: string;
+  }) => {
+    const newReq: LeaveRequest = {
+      id: `req-${Date.now()}`,
+      employeeId: activeEmployee.id,
+      leaveType: payload.leaveType,
+      dates: payload.dates,
+      daysCount: payload.dates.length,
+      reason: payload.reason,
+      mode: payload.mode || 'regular',
+      replaceDutyDate: payload.replaceDutyDate || undefined,
+      coveringOfficerId: payload.coveringOfficerId || undefined,
+      coveringOfficerName: payload.coveringOfficerName || undefined,
+      status: 'pending_lead',
+      createdAt: new Date().toISOString(),
+    };
+    setRequests((prev) => [newReq, ...prev]);
+  };
+
+  const handleWithdrawRequest = (requestId: string) => {
+    setRequests((prev) => prev.filter((r) => r.id !== requestId));
+  };
+
+  const handleDeleteRequest = (requestId: string) => {
+    setRequests((prev) => prev.filter((r) => r.id !== requestId));
+  };
+
+  const handleLeadDecision = (
+    requestId: string,
+    decision: 'approve' | 'decline',
+    note: string
+  ) => {
+    setRequests((prev) =>
+      prev.map((req) => {
+        if (req.id !== requestId) return req;
+        return {
+          ...req,
+          status: decision === 'approve' ? 'with_hr' : 'declined',
+          leadNote:
+            note.trim() ||
+            (decision === 'approve' ? 'Approved by team leader.' : 'Declined by team leader.'),
+          leadReviewedAt: new Date().toISOString(),
+        };
+      })
+    );
+  };
+
+  const handleHrDecision = (
+    requestId: string,
+    decision: 'approve' | 'decline',
+    note: string
+  ) => {
+    setRequests((prev) =>
+      prev.map((req) => {
+        if (req.id !== requestId) return req;
+        return {
+          ...req,
+          status: decision === 'approve' ? 'approved' : 'declined',
+          hrNote:
+            note.trim() ||
+            (decision === 'approve' ? 'Final HR approval granted.' : 'Declined by HR.'),
+          hrReviewedAt: new Date().toISOString(),
+        };
+      })
+    );
+  };
+
+  const ensureDepartmentExists = (deptName: string) => {
+    const clean = deptName.trim();
+    if (!clean) return;
+    setDepartments((prev) => {
+      if (prev.some((d) => d.toLowerCase() === clean.toLowerCase())) return prev;
+      return [...prev, clean].sort();
+    });
+  };
+
+  const handleAddDepartment = (deptName: string) => {
+    ensureDepartmentExists(deptName);
+  };
+
+  const handleDeleteDepartment = (deptName: string) => {
+    setDepartments((prev) => prev.filter((d) => d !== deptName));
+  };
+
+  const handleAddEmployee = (emp: Omit<Employee, 'initials' | 'teamLeadName'>) => {
+    ensureDepartmentExists(emp.department);
+    const created: Employee = {
+      ...emp,
+      initials: makeInitials(emp.name),
+      teamLeadName: 'Team Leader',
+    };
+    setEmployees((prev) => {
+      const exists = prev.some((e) => e.id === created.id);
+      if (exists) {
+        return prev.map((e) => (e.id === created.id ? created : e));
+      }
+      return [...prev, created];
+    });
+  };
+
+  const handleUpdateEmployee = (updated: Employee) => {
+    ensureDepartmentExists(updated.department);
+    setEmployees((prev) =>
+      prev.map((e) =>
+        e.id === updated.id
+          ? { ...updated, initials: makeInitials(updated.name) }
+          : e
+      )
+    );
+  };
+
+  const handleDeleteEmployee = (employeeId: string) => {
+    setEmployees((prev) => {
+      const remaining = prev.filter((e) => e.id !== employeeId);
+      if (activeEmployeeId === employeeId && remaining.length > 0) {
+        setActiveEmployeeId(remaining[0].id);
+      }
+      return remaining;
+    });
+    setRequests((prev) => prev.filter((r) => r.employeeId !== employeeId));
+  };
+
+  const handleApplyQuotasToAll = (quotas: LeaveQuota) => {
+    setEmployees((prev) =>
+      prev.map((emp) => ({ ...emp, quotas: { ...quotas } }))
+    );
+  };
+
+  const handleAddRule = (rule: Omit<LeaveRule, 'id'>) => {
+    setLeaveRules((prev) => [
+      ...prev,
+      { id: `rule-${Date.now()}`, ...rule },
+    ]);
+  };
+
+  const handleDeleteRule = (ruleId: string) => {
+    setLeaveRules((prev) => prev.filter((r) => r.id !== ruleId));
+  };
+
+  const handleSavePortfolioNote = (employeeId: string, note: string) => {
+    setPortfolioNotes((prev) => ({ ...prev, [employeeId]: note }));
+  };
+
+  const handleAddHoliday = (holiday: PublicHoliday) => {
+    setHolidays((prev) => {
+      const filtered = prev.filter((h) => h.date !== holiday.date);
+      return [...filtered, holiday];
+    });
+  };
+
+  const handleRemoveHoliday = (date: string) => {
+    setHolidays((prev) => prev.filter((h) => h.date !== date));
+  };
+
+  const handleUpdatePins = (nextLeadPin: string, nextHrPin: string) => {
+    if (nextLeadPin.trim()) setTeamLeadPin(nextLeadPin.trim());
+    if (nextHrPin.trim()) setHrPin(nextHrPin.trim());
+  };
+
+  const handleResetDemo = () => {
+    setEmployees(INITIAL_EMPLOYEES);
+    setDepartments(INITIAL_DEPARTMENTS);
+    setRequests(INITIAL_REQUESTS);
+    setHolidays(INITIAL_PUBLIC_HOLIDAYS);
+    setLeaveRules(INITIAL_LEAVE_RULES);
+    setPortfolioNotes({});
+    setActiveEmployeeId('EMP-001');
+    setTeamLeadPin(TEAM_LEAD_PIN);
+    setHrPin(HR_PIN);
+    setTeamLeadUnlocked(false);
+    setHrUnlocked(false);
+    setRole('employee');
+    setActiveTab('primary');
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('portal');
+      url.searchParams.delete('role');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore
+    }
+  };
+
+  const renderMainContent = () => {
+    if (role === 'employee') {
+      return (
+        <EmployeeOverview
+          employee={activeEmployee}
+          employees={employees}
+          requests={requests}
+          holidays={holidays}
+          onSelectEmployee={setActiveEmployeeId}
+          onSubmitLeave={handleSubmitLeave}
+          onWithdrawRequest={handleWithdrawRequest}
+        />
+      );
+    }
+
+    if (role === 'team_lead') {
+      if (!teamLeadUnlocked) {
+        return (
+          <PinGate
+            title="Team leader access"
+            onUnlock={(pin, rememberDevice) => {
+              if (pin === teamLeadPin) {
+                setTeamLeadUnlocked(true);
+                if (rememberDevice) {
+                  persistDeviceSession({
+                    role: 'team_lead',
+                    teamLeadUnlocked: true,
+                    hrUnlocked,
+                  });
+                }
+                return true;
+              }
+              return false;
+            }}
+          />
+        );
+      }
+
+      return (
+        <TeamLeadView
+          employees={employees}
+          departments={departments}
+          requests={requests}
+          holidays={holidays}
+          portfolioNotes={portfolioNotes}
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
+          currentPassword={teamLeadPin}
+          onChangePassword={(nextPassword) => handleUpdatePins(nextPassword, hrPin)}
+          onLeadDecision={handleLeadDecision}
+          onDeleteRequest={handleDeleteRequest}
+          onAddEmployee={handleAddEmployee}
+          onDeleteEmployee={handleDeleteEmployee}
+          onSavePortfolioNote={handleSavePortfolioNote}
+          onAddHoliday={handleAddHoliday}
+          onRemoveHoliday={handleRemoveHoliday}
+        />
+      );
+    }
+
+    // role === 'hr'
+    if (!hrUnlocked) {
+      return (
+        <PinGate
+          title="HR access"
+          onUnlock={(pin, rememberDevice) => {
+            if (pin === hrPin) {
+              setHrUnlocked(true);
+              if (rememberDevice) {
+                persistDeviceSession({
+                  role: 'hr',
+                  teamLeadUnlocked,
+                  hrUnlocked: true,
+                });
+              }
+              return true;
+            }
+            return false;
+          }}
+        />
+      );
+    }
+
+    return (
+      <HrView
+        employees={employees}
+        departments={departments}
+        requests={requests}
+        holidays={holidays}
+        leaveRules={leaveRules}
+        portfolioNotes={portfolioNotes}
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        teamLeadPin={teamLeadPin}
+        hrPin={hrPin}
+        onUpdatePins={handleUpdatePins}
+        onHrDecision={handleHrDecision}
+        onDeleteRequest={handleDeleteRequest}
+        onAddDepartment={handleAddDepartment}
+        onDeleteDepartment={handleDeleteDepartment}
+        onAddEmployee={handleAddEmployee}
+        onUpdateEmployee={handleUpdateEmployee}
+        onDeleteEmployee={handleDeleteEmployee}
+        onApplyQuotasToAll={handleApplyQuotasToAll}
+        onAddRule={handleAddRule}
+        onDeleteRule={handleDeleteRule}
+        onSavePortfolioNote={handleSavePortfolioNote}
+        onAddHoliday={handleAddHoliday}
+        onRemoveHoliday={handleRemoveHoliday}
+      />
+    );
+  };
+
+  const viewKey = `${role}-${teamLeadUnlocked}-${hrUnlocked}`;
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#FAF8F2] text-[#0F1E36]">
+        <Header
+          role={role}
+          onRoleChange={handleRoleChange}
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
+          onResetDemo={handleResetDemo}
+        />
+
+        <main className="max-w-[1160px] mx-auto px-4 sm:px-6 py-7 sm:py-8">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={viewKey}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {renderMainContent()}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+    </MotionConfig>
+  );
+}
