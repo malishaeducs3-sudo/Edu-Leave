@@ -45,9 +45,18 @@ export interface LeaveRequest {
   hrReviewedAt?: string;
 }
 
+export type HolidayCategory =
+  | 'national'
+  | 'islamic'
+  | 'cultural'
+  | 'spiritual'
+  | 'global';
+
 export interface PublicHoliday {
   date: string; // YYYY-MM-DD
   name: string;
+  category?: HolidayCategory;
+  note?: string;
 }
 
 export interface LeaveTypeMeta {
@@ -65,4 +74,19 @@ export interface LeaveRule {
   title: string;
   description: string;
   category: string;
+}
+
+export type AttendancePunctualityStatus =
+  | 'on_time'
+  | 'within_15'
+  | 'late'
+  | 'absent';
+
+export interface AttendanceRecord {
+  id: string;
+  employeeId: string;
+  date: string; // YYYY-MM-DD
+  inTime: string; // HH:mm 24h
+  outTime: string; // HH:mm 24h
+  note?: string;
 }

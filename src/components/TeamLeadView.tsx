@@ -161,7 +161,7 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
     {
       id: 'holidays' as const,
       title: 'Public holidays',
-      description: 'Manage 2026 company holidays',
+      description: '2026–2027 observances & calendar',
       badge: `${holidays.length} holidays`,
       icon: Sparkles,
     },

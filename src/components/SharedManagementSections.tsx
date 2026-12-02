@@ -7,7 +7,6 @@ import {
   FileText,
   LayoutGrid,
   List,
-  Plus,
   Search,
   Trash2,
   UserPlus,
@@ -21,6 +20,8 @@ import {
   formatRequestDateRange,
   formatShortDate,
 } from '../utils/leaveHelpers';
+import { downloadEmployeePortfolioPdf } from '../utils/portfolioPdf';
+import { PublicHolidaysShowcase } from './PublicHolidaysShowcase';
 
 const MONTHS_SHORT = [
   'Jan',
@@ -36,15 +37,6 @@ const MONTHS_SHORT = [
   'Nov',
   'Dec',
 ];
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function triggerFileDownload(content: string, filename: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -93,6 +85,7 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
   const [remarkDraft, setRemarkDraft] = useState<Record<string, string>>({});
   const [remarkSavedMsg, setRemarkSavedMsg] = useState('');
   const [confirmDeleteEmpId, setConfirmDeleteEmpId] = useState<string | null>(null);
+  const [downloadingPdfEmpId, setDownloadingPdfEmpId] = useState<string | null>(null);
 
   // Add New Employee Modal state
   const [showAddEmpForm, setShowAddEmpForm] = useState(false);
@@ -236,191 +229,15 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
     setShowAddEmpForm(false);
   };
 
-  const downloadPortfolioHtmlFor = (emp: Employee) => {
-    const empBalances = calculateEmployeeBalances(emp, requests);
-    const empRequests = requests
-      .filter((r) => r.employeeId === emp.id)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-    const monthlyCounts = Array.from({ length: 12 }, () => ({ approved: 0, pending: 0 }));
-    for (const req of empRequests) {
-      if (req.status === 'declined') continue;
-      for (const iso of req.dates) {
-        const [, monthStr] = iso.split('-');
-        const mIdx = Number(monthStr) - 1;
-        if (mIdx >= 0 && mIdx < 12) {
-          if (req.status === 'approved') {
-            monthlyCounts[mIdx].approved += 1;
-          } else {
-            monthlyCounts[mIdx].pending += 1;
-          }
-        }
-      }
+  const handleDownloadPortfolioPdf = async (emp: Employee) => {
+    if (downloadingPdfEmpId) return;
+    setDownloadingPdfEmpId(emp.id);
+    try {
+      const hrRemark = remarkDraft[emp.id] ?? portfolioNotes[emp.id] ?? '';
+      await downloadEmployeePortfolioPdf(emp, requests, hrRemark);
+    } finally {
+      setDownloadingPdfEmpId(null);
     }
-
-    const hrRemark =
-      remarkDraft[emp.id] ?? portfolioNotes[emp.id] ?? 'No remarks recorded.';
-
-    const balanceRows = LEAVE_TYPES_ORDER.map((type) => {
-      const meta = LEAVE_TYPE_META[type];
-      const b = empBalances[type];
-      return `
-        <tr>
-          <td>${escapeHtml(meta.label)}</td>
-          <td style="text-align:right;">${b.total}</td>
-          <td style="text-align:right;">${b.taken}</td>
-          <td style="text-align:right;">${b.pending}</td>
-          <td style="text-align:right;font-weight:700;">${b.left}</td>
-        </tr>
-      `;
-    }).join('');
-
-    const ledgerRows =
-      empRequests.length === 0
-        ? `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:16px;">No leave history recorded for this year.</td></tr>`
-        : empRequests
-            .map((req) => {
-              const meta = LEAVE_TYPE_META[req.leaveType];
-              const statusLabel =
-                req.status === 'approved'
-                  ? 'Approved'
-                  : req.status === 'with_hr'
-                  ? 'With HR'
-                  : req.status === 'pending_lead'
-                  ? 'With Team Lead'
-                  : 'Declined';
-              return `
-                <tr>
-                  <td>${escapeHtml(formatRequestDateRange(req.dates))}</td>
-                  <td>${escapeHtml(meta.label)}</td>
-                  <td style="text-align:right;">${req.daysCount}</td>
-                  <td>${
-                    req.mode === 'replace'
-                      ? `Replace${req.replaceDutyDate ? ` (${escapeHtml(formatShortDate(req.replaceDutyDate))})` : ''}`
-                      : 'Regular'
-                  }</td>
-                  <td>${escapeHtml(req.reason)}${
-                    req.coveringOfficerName
-                      ? `<div style="font-size:11px;color:#475569;margin-top:2px;">Covering Officer: ${escapeHtml(
-                          req.coveringOfficerName
-                        )}</div>`
-                      : ''
-                  }</td>
-                  <td>${escapeHtml(statusLabel)}</td>
-                </tr>
-              `;
-            })
-            .join('');
-
-    const monthCells = MONTHS_SHORT.map((m, idx) => {
-      const d = monthlyCounts[idx];
-      return `
-        <div style="border:1px solid #e2ddd1;border-radius:8px;padding:8px;text-align:center;background:#faf8f2;">
-          <div style="font-size:11px;color:#64748b;font-weight:600;">${m}</div>
-          <div style="font-size:16px;font-weight:700;color:#071a3c;margin-top:2px;">${d.approved}</div>
-          <div style="font-size:10px;color:#64748b;">${d.pending > 0 ? `+${d.pending} pend` : 'days'}</div>
-        </div>
-      `;
-    }).join('');
-
-    const html = `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>Leave Portfolio - ${escapeHtml(emp.id)} ${escapeHtml(emp.name)}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f1e36; background: #ffffff; margin: 0; padding: 32px; }
-    .sheet { max-width: 860px; margin: 0 auto; border: 1px solid #dcd6c8; border-radius: 14px; overflow: hidden; }
-    .header { background: #061a3a; color: #ffffff; padding: 24px 28px; display: flex; justify-content: space-between; align-items: flex-end; }
-    .kicker { font-size: 11px; letter-spacing: 0.1em; color: #c8a04b; font-weight: 700; text-transform: uppercase; }
-    h1 { margin: 6px 0 2px; font-size: 24px; }
-    .sub { color: #a8b7ce; font-size: 13px; margin: 0; }
-    .body { padding: 24px 28px; }
-    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
-    .box { background: #faf8f2; border: 1px solid #eae4d7; border-radius: 10px; padding: 12px 14px; }
-    .label { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; }
-    .val { font-size: 15px; font-weight: 700; margin-top: 4px; color: #071a3c; }
-    h2 { font-size: 15px; margin: 22px 0 10px; color: #071a3c; border-bottom: 1px solid #eae4d7; padding-bottom: 6px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border-bottom: 1px solid #efeae0; padding: 9px 10px; text-align: left; }
-    th { font-size: 11.5px; color: #64748b; background: #faf8f2; }
-    .months { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-    .remark { background: #faf8f2; border: 1px solid #eae4d7; border-radius: 10px; padding: 14px; font-size: 13px; line-height: 1.5; }
-    .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 34px; padding-top: 18px; }
-    .sig-line { border-top: 1px solid #94a3b8; padding-top: 6px; font-size: 12px; color: #475569; }
-    @media print { body { padding: 0; } .sheet { border: none; } }
-  </style>
-</head>
-<body>
-  <div class="sheet">
-    <div class="header">
-      <div>
-        <div class="kicker">Edu-Leave Human Resources Official Record</div>
-        <h1>Employee Annual Leave Portfolio</h1>
-        <p class="sub">Calendar Year 2026 Summary Form</p>
-      </div>
-      <div style="text-align:right;font-size:12px;color:#cbd5e1;">
-        Generated: 28 Nov 2026
-      </div>
-    </div>
-    <div class="body">
-      <div class="grid">
-        <div class="box"><div class="label">Employee Name</div><div class="val">${escapeHtml(emp.name)}</div></div>
-        <div class="box"><div class="label">Employee ID</div><div class="val">${escapeHtml(emp.id)}</div></div>
-        <div class="box"><div class="label">Department</div><div class="val">${escapeHtml(emp.department)}</div></div>
-        <div class="box"><div class="label">Designation</div><div class="val">${escapeHtml(emp.title)}</div></div>
-      </div>
-
-      <h2>Annual Leave Quota & Utilization</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Leave Category</th>
-            <th style="text-align:right;">Annual Quota</th>
-            <th style="text-align:right;">Approved Taken</th>
-            <th style="text-align:right;">Pending</th>
-            <th style="text-align:right;">Remaining</th>
-          </tr>
-        </thead>
-        <tbody>${balanceRows}</tbody>
-      </table>
-
-      <h2>Monthly Activity Breakdown (2026)</h2>
-      <div class="months">${monthCells}</div>
-
-      <h2>Complete Leave History Ledger</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Dates</th>
-            <th>Type</th>
-            <th style="text-align:right;">Days</th>
-            <th>Mode</th>
-            <th>Reason</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>${ledgerRows}</tbody>
-      </table>
-
-      <h2>HR Portfolio Remarks</h2>
-      <div class="remark">${escapeHtml(hrRemark)}</div>
-
-      <div class="sigs">
-        <div class="sig-line">Employee Signature (${escapeHtml(emp.name)})</div>
-        <div class="sig-line">HR Office Authorization</div>
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
-
-    const safeName = emp.name.replace(/[^a-z0-9]+/gi, '_');
-    triggerFileDownload(
-      html,
-      `${emp.id}_${safeName}_Leave_Portfolio_2026.html`,
-      'text/html;charset=utf-8'
-    );
   };
 
   const handleDownloadPortfolioCsv = () => {
@@ -439,7 +256,13 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
         .join(','),
       ...LEAVE_TYPES_ORDER.map((type) => {
         const b = portfolioBalances[type];
-        return [LEAVE_TYPE_META[type].label, b.total, b.taken, b.pending, b.left]
+        return [
+          LEAVE_TYPE_META[type].label,
+          b.hasLimit ? b.total : 'No limit',
+          b.taken,
+          b.pending,
+          b.hasLimit ? b.left : 'Unlimited',
+        ]
           .map(escapeCsv)
           .join(',');
       }),
@@ -634,10 +457,11 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                       type="button"
                       whileHover={{ scale: 1.06 }}
                       whileTap={{ scale: 0.94 }}
-                      onClick={() => downloadPortfolioHtmlFor(emp)}
-                      title={`Download ${emp.name}'s portfolio form`}
-                      aria-label={`Download ${emp.name}'s portfolio form`}
-                      className="w-10 h-10 rounded-xl bg-white border border-[#E2DDD1] hover:border-[#C49E48] hover:bg-[#FAF8F2] text-[#081C3E] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                      disabled={downloadingPdfEmpId === emp.id}
+                      onClick={() => void handleDownloadPortfolioPdf(emp)}
+                      title={`Download ${emp.name}'s portfolio PDF`}
+                      aria-label={`Download ${emp.name}'s portfolio PDF`}
+                      className="w-10 h-10 rounded-xl bg-white border border-[#E2DDD1] hover:border-[#C49E48] hover:bg-[#FAF8F2] text-[#081C3E] flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-60"
                     >
                       <Download className="w-4 h-4" />
                     </motion.button>
@@ -795,11 +619,12 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                       type="button"
                       whileHover={{ scale: 1.03 }}
                       whileTap={{ scale: 0.96 }}
-                      onClick={() => downloadPortfolioHtmlFor(portfolioEmp)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#C49E48] hover:bg-[#D2AE58] text-[#061A3A] text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                      disabled={downloadingPdfEmpId === portfolioEmp.id}
+                      onClick={() => void handleDownloadPortfolioPdf(portfolioEmp)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#C49E48] hover:bg-[#D2AE58] text-[#061A3A] text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-70"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      Download Form
+                      {downloadingPdfEmpId === portfolioEmp.id ? 'Generating PDF...' : 'Download PDF'}
                     </motion.button>
                     <motion.button
                       type="button"
@@ -848,7 +673,9 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                                   {meta.label}
                                 </span>
                               </td>
-                              <td className="py-2.5 px-4 text-right text-[#475569]">{b.total}</td>
+                              <td className="py-2.5 px-4 text-right text-[#475569]">
+                                {b.hasLimit ? b.total : 'No limit'}
+                              </td>
                               <td className="py-2.5 px-4 text-right font-semibold text-[#0F1E36]">
                                 {b.taken}
                               </td>
@@ -856,7 +683,7 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                                 {b.pending}
                               </td>
                               <td className="py-2.5 px-4 text-right font-bold text-[#0E7C5B]">
-                                {b.left}
+                                {b.hasLimit ? b.left : 'Unlimited'}
                               </td>
                             </tr>
                           );
@@ -1226,32 +1053,30 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                   </div>
                 </div>
 
-                <div>
-                  <div className="text-[12px] font-semibold text-[#334155] mb-2">
-                    Annual Leave Quotas
+                <div className="bg-[#FAF8F2] border border-[#EAE5DA] rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[12px] font-semibold text-[#0F1E36]">
+                      Annual Earn Leave Quota (Days)
+                    </div>
+                    <div className="text-[11px] text-[#64748B]">
+                      Sick, Half Day, and Others leave have no quota limitation.
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {LEAVE_TYPES_ORDER.map((type) => (
-                      <div key={type}>
-                        <label className="block text-[11px] font-semibold text-[#64748B] mb-1">
-                          {LEAVE_TYPE_META[type].label}
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={365}
-                          value={newEmpQuotas[type]}
-                          onChange={(e) =>
-                            setNewEmpQuotas((prev) => ({
-                              ...prev,
-                              [type]: Math.max(0, Number(e.target.value) || 0),
-                            }))
-                          }
-                          className="w-full px-3 py-1.5 rounded-lg bg-[#FAF8F2] border border-[#E2DDD1] text-[13px] tabular-nums text-[#0F1E36] focus:outline-none focus:border-[#C49E48]"
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  <input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={newEmpQuotas.earn}
+                    onChange={(e) =>
+                      setNewEmpQuotas({
+                        earn: Math.max(0, Number(e.target.value) || 0),
+                        sick: 0,
+                        half: 0,
+                        others: 0,
+                      })
+                    }
+                    className="w-24 px-3 py-1.5 rounded-lg bg-white border border-[#E2DDD1] text-[13px] font-semibold tabular-nums text-[#0F1E36] focus:outline-none focus:border-[#C49E48]"
+                  />
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2">
@@ -1290,91 +1115,10 @@ export const PublicHolidaysSection: React.FC<PublicHolidaysSectionProps> = ({
   holidays,
   onAddHoliday,
   onRemoveHoliday,
-}) => {
-  const [newHolidayDate, setNewHolidayDate] = useState('');
-  const [newHolidayName, setNewHolidayName] = useState('');
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newHolidayDate || !newHolidayName.trim()) return;
-    onAddHoliday({ date: newHolidayDate, name: newHolidayName.trim() });
-    setNewHolidayDate('');
-    setNewHolidayName('');
-  };
-
-  return (
-    <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div className="lg:col-span-7 space-y-2.5">
-        <div className="text-[13px] font-semibold text-[#0F1E36] mb-2">
-          Configured public holidays
-        </div>
-        {holidays
-          .slice()
-          .sort((a, b) => a.date.localeCompare(b.date))
-          .map((h) => (
-            <div
-              key={h.date}
-              className="flex items-center justify-between rounded-xl bg-[#FAF8F2] border border-[#EAE5D9] px-4 py-3"
-            >
-              <div className="flex items-center gap-3">
-                <span className="w-3 h-3 rounded-sm bg-[#FBF0CE] border border-[#EAD8A3] shrink-0" />
-                <div>
-                  <div className="text-[13.5px] font-semibold text-[#0F1E36]">{h.name}</div>
-                  <div className="text-[12px] text-[#64748B] tabular-nums">
-                    {formatShortDate(h.date)} ({h.date})
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onRemoveHoliday(h.date)}
-                className="p-1.5 text-[#64748B] hover:text-[#B91C1C] transition-colors cursor-pointer"
-                title="Remove holiday"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
-      </div>
-
-      <form
-        onSubmit={handleSubmit}
-        className="lg:col-span-5 bg-[#FAF8F2] border border-[#EAE5D9] rounded-xl p-5 space-y-3.5 self-start"
-      >
-        <div className="text-[14px] font-semibold text-[#0F1E36]">Add public holiday</div>
-        <div>
-          <label className="block text-[12px] font-medium text-[#475569] mb-1">
-            Holiday name
-          </label>
-          <input
-            type="text"
-            required
-            value={newHolidayName}
-            onChange={(e) => setNewHolidayName(e.target.value)}
-            placeholder="e.g. Independence Day"
-            className="w-full px-3 py-2 rounded-lg bg-white border border-[#E2DDD1] text-[13px] text-[#0F1E36] focus:outline-none focus:border-[#C49E48]"
-          />
-        </div>
-        <div>
-          <label className="block text-[12px] font-medium text-[#475569] mb-1">Date</label>
-          <input
-            type="date"
-            required
-            value={newHolidayDate}
-            onChange={(e) => setNewHolidayDate(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-white border border-[#E2DDD1] text-[13px] text-[#0F1E36] focus:outline-none focus:border-[#C49E48]"
-          />
-        </div>
-        <motion.button
-          type="submit"
-          whileHover={{ y: -1, scale: 1.01 }}
-          whileTap={{ scale: 0.98 }}
-          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-lg bg-[#C49E48] hover:bg-[#B58F3A] text-[#111827] text-[13px] font-semibold transition-colors cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Add holiday
-        </motion.button>
-      </form>
-    </div>
-  );
-};
+}) => (
+  <PublicHolidaysShowcase
+    holidays={holidays}
+    onAddHoliday={onAddHoliday}
+    onRemoveHoliday={onRemoveHoliday}
+  />
+);

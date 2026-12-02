@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavTab, UserRole } from '../types/leave';
-import { RotateCcw } from 'lucide-react';
+import { LogOut, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 
 interface HeaderProps {
@@ -9,6 +9,7 @@ interface HeaderProps {
   activeTab: NavTab;
   onTabChange: (tab: NavTab) => void;
   onResetDemo: () => void;
+  onLockPortal: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -17,6 +18,7 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onTabChange,
   onResetDemo,
+  onLockPortal,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -30,13 +32,6 @@ export const Header: React.FC<HeaderProps> = ({
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
-
-  const primaryTabLabel =
-    role === 'employee'
-      ? 'Overview'
-      : role === 'team_lead'
-      ? 'Team requests'
-      : 'Final approvals';
 
   const profileInfo =
     role === 'team_lead'
@@ -65,30 +60,6 @@ export const Header: React.FC<HeaderProps> = ({
           >
             Edu-Leave
           </motion.button>
-
-          {role === 'employee' && (
-            <nav className="flex items-center gap-1.5 sm:gap-2">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.97 }}
-                onClick={() => onTabChange('primary')}
-                className={`relative px-3.5 py-1.5 rounded-lg text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  activeTab === 'primary'
-                    ? 'text-white'
-                    : 'text-[#526075] hover:text-[#081C3E] hover:bg-[#F5F2EA]'
-                }`}
-              >
-                {activeTab === 'primary' && (
-                  <motion.span
-                    layoutId="header-nav-pill"
-                    transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                    className="absolute inset-0 rounded-lg bg-[#081C3E] -z-0"
-                  />
-                )}
-                <span className="relative z-10">{primaryTabLabel}</span>
-              </motion.button>
-            </nav>
-          )}
         </div>
 
         {/* Right: Role Switcher + Leadership Profile (hidden for regular employees) */}
@@ -164,7 +135,19 @@ export const Header: React.FC<HeaderProps> = ({
                     transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
                     className="absolute right-0 mt-2 w-56 bg-white border border-[#E7E2D7] rounded-xl shadow-lg py-2 z-50 origin-top-right"
                   >
-                    <div className="px-2">
+                    <div className="px-2 space-y-1">
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => {
+                          onLockPortal();
+                          setMenuOpen(false);
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium text-[#081C3E] hover:bg-[#FAF8F2] transition-colors cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5 text-[#C49635]" />
+                        <span>Sign out &amp; lock</span>
+                      </motion.button>
                       <motion.button
                         type="button"
                         whileTap={{ scale: 0.98 }}
@@ -172,10 +155,10 @@ export const Header: React.FC<HeaderProps> = ({
                           onResetDemo();
                           setMenuOpen(false);
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12.5px] text-[#556378] hover:text-[#081C3E] hover:bg-[#FAF8F2] transition-colors cursor-pointer"
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12.5px] text-[#556378] hover:text-[#B91C1C] hover:bg-[#FEF2F2] transition-colors cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Reset demo data</span>
+                        <span>Clear all records</span>
                       </motion.button>
                     </div>
                   </motion.div>

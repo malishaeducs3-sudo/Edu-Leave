@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
+  AttendanceRecord,
   Employee,
   LeaveQuota,
   LeaveRequest,
@@ -25,8 +26,8 @@ import { PinGate } from './components/PinGate';
 import { TeamLeadView } from './components/TeamLeadView';
 import { HrView } from './components/HrView';
 
-const STORAGE_KEY = 'leave_crm_state_v3';
-const SESSION_KEY = 'edu_leave_device_session_v1';
+const STORAGE_KEY = 'leave_crm_state_v4';
+const SESSION_KEY = 'edu_leave_device_session_v2';
 
 interface PersistedState {
   employees: Employee[];
@@ -35,6 +36,7 @@ interface PersistedState {
   holidays: PublicHoliday[];
   leaveRules: LeaveRule[];
   portfolioNotes: Record<string, string>;
+  attendanceRecords?: AttendanceRecord[];
   activeEmployeeId: string;
   teamLeadPin?: string;
   hrPin?: string;
@@ -42,6 +44,7 @@ interface PersistedState {
 
 interface DeviceSession {
   role?: UserRole;
+  homeRole?: 'team_lead' | 'hr';
   teamLeadUnlocked?: boolean;
   hrUnlocked?: boolean;
 }
@@ -67,6 +70,27 @@ function loadPersistedState(): PersistedState {
           Array.isArray(parsed.employees) && parsed.employees.length > 0
             ? parsed.employees
             : INITIAL_EMPLOYEES;
+        const HOLIDAY_SEED_FLAG = 'edu_leave_holidays_2027_seeded_v1';
+        const seedByDate = new Map(INITIAL_PUBLIC_HOLIDAYS.map((h) => [h.date, h]));
+        let mergedHolidays = parsed.holidays.map((h) => {
+          const seed = seedByDate.get(h.date);
+          if (seed && (!h.category || !h.note)) {
+            return { ...seed, ...h, category: h.category || seed.category, note: h.note || seed.note };
+          }
+          return h;
+        });
+
+        if (!localStorage.getItem(HOLIDAY_SEED_FLAG)) {
+          const existingDates = new Set(mergedHolidays.map((h) => h.date));
+          for (const seed of INITIAL_PUBLIC_HOLIDAYS) {
+            if (!existingDates.has(seed.date)) {
+              mergedHolidays.push(seed);
+            }
+          }
+          mergedHolidays = mergedHolidays.sort((a, b) => a.date.localeCompare(b.date));
+          localStorage.setItem(HOLIDAY_SEED_FLAG, '1');
+        }
+
         return {
           employees: emps,
           departments:
@@ -74,7 +98,7 @@ function loadPersistedState(): PersistedState {
               ? parsed.departments
               : INITIAL_DEPARTMENTS,
           requests: parsed.requests,
-          holidays: parsed.holidays,
+          holidays: mergedHolidays,
           leaveRules: Array.isArray(parsed.leaveRules)
             ? parsed.leaveRules
             : INITIAL_LEAVE_RULES,
@@ -82,6 +106,9 @@ function loadPersistedState(): PersistedState {
             parsed.portfolioNotes && typeof parsed.portfolioNotes === 'object'
               ? parsed.portfolioNotes
               : {},
+          attendanceRecords: Array.isArray(parsed.attendanceRecords)
+            ? parsed.attendanceRecords
+            : [],
           activeEmployeeId: parsed.activeEmployeeId || 'EMP-001',
           teamLeadPin:
             typeof parsed.teamLeadPin === 'string' &&
@@ -108,10 +135,23 @@ function loadPersistedState(): PersistedState {
     holidays: INITIAL_PUBLIC_HOLIDAYS,
     leaveRules: INITIAL_LEAVE_RULES,
     portfolioNotes: {},
+    attendanceRecords: [],
     activeEmployeeId: 'EMP-001',
     teamLeadPin: TEAM_LEAD_PIN,
     hrPin: HR_PIN,
   };
+}
+
+function loadDeviceSession(): DeviceSession {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (raw) {
+      return JSON.parse(raw) as DeviceSession;
+    }
+  } catch {
+    // Ignore invalid session
+  }
+  return {};
 }
 
 function loadInitialEntryState(): {
@@ -119,15 +159,7 @@ function loadInitialEntryState(): {
   teamLeadUnlocked: boolean;
   hrUnlocked: boolean;
 } {
-  let saved: DeviceSession = {};
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (raw) {
-      saved = JSON.parse(raw) as DeviceSession;
-    }
-  } catch {
-    saved = {};
-  }
+  const saved = loadDeviceSession();
 
   let paramPortal = '';
   try {
@@ -150,11 +182,12 @@ function loadInitialEntryState(): {
     return { role: 'employee', teamLeadUnlocked: savedLead, hrUnlocked: savedHr };
   }
 
-  // No URL param: open remembered leadership dashboard if unlocked, otherwise Employee view
-  if (saved.role === 'hr' && savedHr) {
+  // No URL param: always open remembered leadership home portal first if logged in
+  const preferredRole = saved.homeRole || saved.role;
+  if (preferredRole === 'hr' && savedHr) {
     return { role: 'hr', teamLeadUnlocked: savedLead, hrUnlocked: true };
   }
-  if (saved.role === 'team_lead' && savedLead) {
+  if (preferredRole === 'team_lead' && savedLead) {
     return { role: 'team_lead', teamLeadUnlocked: true, hrUnlocked: savedHr };
   }
 
@@ -181,6 +214,9 @@ export default function App() {
   const [portfolioNotes, setPortfolioNotes] = useState<Record<string, string>>(
     initial.portfolioNotes
   );
+  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>(
+    initial.attendanceRecords || []
+  );
   const [activeEmployeeId, setActiveEmployeeId] = useState<string>(initial.activeEmployeeId);
   const [teamLeadPin, setTeamLeadPin] = useState<string>(initial.teamLeadPin || TEAM_LEAD_PIN);
   const [hrPin, setHrPin] = useState<string>(initial.hrPin || HR_PIN);
@@ -199,6 +235,7 @@ export default function App() {
         holidays,
         leaveRules,
         portfolioNotes,
+        attendanceRecords,
         activeEmployeeId,
         teamLeadPin,
         hrPin,
@@ -214,6 +251,7 @@ export default function App() {
     holidays,
     leaveRules,
     portfolioNotes,
+    attendanceRecords,
     activeEmployeeId,
     teamLeadPin,
     hrPin,
@@ -225,7 +263,9 @@ export default function App() {
   const handleRoleChange = (nextRole: UserRole) => {
     setRole(nextRole);
     setActiveTab('primary');
+    const currentSession = loadDeviceSession();
     persistDeviceSession({
+      ...currentSession,
       role: nextRole,
       teamLeadUnlocked,
       hrUnlocked,
@@ -242,6 +282,22 @@ export default function App() {
       window.history.replaceState({}, '', url.toString());
     } catch {
       // Ignore history API errors
+    }
+  };
+
+  const handleLockPortal = () => {
+    setTeamLeadUnlocked(false);
+    setHrUnlocked(false);
+    setRole('employee');
+    setActiveTab('primary');
+    try {
+      localStorage.removeItem(SESSION_KEY);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('portal');
+      url.searchParams.delete('role');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore
     }
   };
 
@@ -414,6 +470,30 @@ export default function App() {
     setHolidays((prev) => prev.filter((h) => h.date !== date));
   };
 
+  const handleUpsertAttendance = (record: AttendanceRecord) => {
+    setAttendanceRecords((prev) => {
+      const filtered = prev.filter(
+        (r) => !(r.employeeId === record.employeeId && r.date === record.date)
+      );
+      return [...filtered, record];
+    });
+  };
+
+  const handleBulkUpsertAttendance = (newRecords: AttendanceRecord[]) => {
+    if (newRecords.length === 0) return;
+    setAttendanceRecords((prev) => {
+      const keySet = new Set(newRecords.map((r) => `${r.employeeId}_${r.date}`));
+      const kept = prev.filter((r) => !keySet.has(`${r.employeeId}_${r.date}`));
+      return [...kept, ...newRecords];
+    });
+  };
+
+  const handleDeleteAttendance = (employeeId: string, date: string) => {
+    setAttendanceRecords((prev) =>
+      prev.filter((r) => !(r.employeeId === employeeId && r.date === date))
+    );
+  };
+
   const handleUpdatePins = (nextLeadPin: string, nextHrPin: string) => {
     if (nextLeadPin.trim()) setTeamLeadPin(nextLeadPin.trim());
     if (nextHrPin.trim()) setHrPin(nextHrPin.trim());
@@ -426,6 +506,7 @@ export default function App() {
     setHolidays(INITIAL_PUBLIC_HOLIDAYS);
     setLeaveRules(INITIAL_LEAVE_RULES);
     setPortfolioNotes({});
+    setAttendanceRecords([]);
     setActiveEmployeeId('EMP-001');
     setTeamLeadPin(TEAM_LEAD_PIN);
     setHrPin(HR_PIN);
@@ -460,25 +541,60 @@ export default function App() {
       );
     }
 
+    const attemptPortalUnlock = (pin: string, rememberDevice: boolean): boolean => {
+      if (pin === teamLeadPin) {
+        setTeamLeadUnlocked(true);
+        setRole('team_lead');
+        setActiveTab('primary');
+        if (rememberDevice) {
+          persistDeviceSession({
+            role: 'team_lead',
+            homeRole: 'team_lead',
+            teamLeadUnlocked: true,
+            hrUnlocked,
+          });
+        }
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('portal', 'lead');
+          url.searchParams.delete('role');
+          window.history.replaceState({}, '', url.toString());
+        } catch {
+          // Ignore
+        }
+        return true;
+      }
+      if (pin === hrPin) {
+        setHrUnlocked(true);
+        setRole('hr');
+        setActiveTab('primary');
+        if (rememberDevice) {
+          persistDeviceSession({
+            role: 'hr',
+            homeRole: 'hr',
+            teamLeadUnlocked,
+            hrUnlocked: true,
+          });
+        }
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('portal', 'hr');
+          url.searchParams.delete('role');
+          window.history.replaceState({}, '', url.toString());
+        } catch {
+          // Ignore
+        }
+        return true;
+      }
+      return false;
+    };
+
     if (role === 'team_lead') {
       if (!teamLeadUnlocked) {
         return (
           <PinGate
             title="Team leader access"
-            onUnlock={(pin, rememberDevice) => {
-              if (pin === teamLeadPin) {
-                setTeamLeadUnlocked(true);
-                if (rememberDevice) {
-                  persistDeviceSession({
-                    role: 'team_lead',
-                    teamLeadUnlocked: true,
-                    hrUnlocked,
-                  });
-                }
-                return true;
-              }
-              return false;
-            }}
+            onUnlock={attemptPortalUnlock}
           />
         );
       }
@@ -510,20 +626,7 @@ export default function App() {
       return (
         <PinGate
           title="HR access"
-          onUnlock={(pin, rememberDevice) => {
-            if (pin === hrPin) {
-              setHrUnlocked(true);
-              if (rememberDevice) {
-                persistDeviceSession({
-                  role: 'hr',
-                  teamLeadUnlocked,
-                  hrUnlocked: true,
-                });
-              }
-              return true;
-            }
-            return false;
-          }}
+          onUnlock={attemptPortalUnlock}
         />
       );
     }
@@ -554,6 +657,10 @@ export default function App() {
         onSavePortfolioNote={handleSavePortfolioNote}
         onAddHoliday={handleAddHoliday}
         onRemoveHoliday={handleRemoveHoliday}
+        attendanceRecords={attendanceRecords}
+        onUpsertAttendance={handleUpsertAttendance}
+        onBulkUpsertAttendance={handleBulkUpsertAttendance}
+        onDeleteAttendance={handleDeleteAttendance}
       />
     );
   };
@@ -569,6 +676,7 @@ export default function App() {
           activeTab={activeTab}
           onTabChange={handleTabChange}
           onResetDemo={handleResetDemo}
+          onLockPortal={handleLockPortal}
         />
 
         <main className="max-w-[1160px] mx-auto px-4 sm:px-6 py-7 sm:py-8">

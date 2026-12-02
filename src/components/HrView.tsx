@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
+  Clock,
   KeyRound,
   Search,
   Sparkles,
@@ -17,7 +18,9 @@ import {
   EmployeePortfolioSection,
   PublicHolidaysSection,
 } from './SharedManagementSections';
+import { HrAttendanceSection } from './HrAttendanceSection';
 import {
+  AttendanceRecord,
   Employee,
   LeaveQuota,
   LeaveRequest,
@@ -58,9 +61,13 @@ interface HrViewProps {
   onSavePortfolioNote: (employeeId: string, note: string) => void;
   onAddHoliday: (holiday: PublicHoliday) => void;
   onRemoveHoliday: (date: string) => void;
+  attendanceRecords: AttendanceRecord[];
+  onUpsertAttendance: (record: AttendanceRecord) => void;
+  onBulkUpsertAttendance: (records: AttendanceRecord[]) => void;
+  onDeleteAttendance: (employeeId: string, date: string) => void;
 }
 
-type HrSectionBox = 'approvals' | 'calendar' | 'portfolio' | 'holidays';
+type HrSectionBox = 'approvals' | 'calendar' | 'portfolio' | 'holidays' | 'attendance';
 
 export const HrView: React.FC<HrViewProps> = ({
   employees,
@@ -80,6 +87,10 @@ export const HrView: React.FC<HrViewProps> = ({
   onSavePortfolioNote,
   onAddHoliday,
   onRemoveHoliday,
+  attendanceRecords,
+  onUpsertAttendance,
+  onBulkUpsertAttendance,
+  onDeleteAttendance,
 }) => {
   const [activeBox, setActiveBox] = useState<HrSectionBox>('approvals');
 
@@ -171,9 +182,16 @@ export const HrView: React.FC<HrViewProps> = ({
     {
       id: 'holidays' as const,
       title: 'Public holidays',
-      description: 'Manage 2026 company holidays',
+      description: '2026–2027 observances & calendar',
       badge: `${holidays.length} holidays`,
       icon: Sparkles,
+    },
+    {
+      id: 'attendance' as const,
+      title: 'Attendance',
+      description: 'Khata entry, logs & 1-click PDF',
+      badge: `${employees.length} tracked`,
+      icon: Clock,
     },
   ];
 
@@ -232,10 +250,10 @@ export const HrView: React.FC<HrViewProps> = ({
         </div>
       </section>
 
-      {/* 4 Interactive Heading Boxes */}
+      {/* 5 Interactive Heading Boxes */}
       <section
         aria-label="HR workspace sections"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5"
       >
         {sectionBoxes.map((box) => {
           const Icon = box.icon;
@@ -623,6 +641,28 @@ export const HrView: React.FC<HrViewProps> = ({
               holidays={holidays}
               onAddHoliday={onAddHoliday}
               onRemoveHoliday={onRemoveHoliday}
+            />
+          </motion.section>
+        )}
+
+        {activeBox === 'attendance' && (
+          <motion.section
+            key="hr-box-attendance"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-white border border-[#EAE5DA] rounded-2xl p-6 sm:p-7"
+          >
+            <HrAttendanceSection
+              employees={employees}
+              departments={departments}
+              requests={requests}
+              holidays={holidays}
+              records={attendanceRecords}
+              onUpsertAttendance={onUpsertAttendance}
+              onBulkUpsertAttendance={onBulkUpsertAttendance}
+              onDeleteAttendance={onDeleteAttendance}
             />
           </motion.section>
         )}

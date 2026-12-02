@@ -130,6 +130,7 @@ export function getNextWorkingDays(
 }
 
 export interface LeaveBalanceSummary {
+  hasLimit: boolean;
   total: number;
   taken: number;
   pending: number;
@@ -143,15 +144,16 @@ export function calculateEmployeeBalances(
   const empRequests = requests.filter((r) => r.employeeId === employee.id);
 
   const build = (type: LeaveType): LeaveBalanceSummary => {
-    const total = employee.quotas[type];
+    const hasLimit = type === 'earn';
+    const total = hasLimit ? employee.quotas[type] : 0;
     const taken = empRequests
       .filter((r) => r.leaveType === type && r.status === 'approved')
       .reduce((acc, r) => acc + r.daysCount, 0);
     const pending = empRequests
       .filter((r) => r.leaveType === type && (r.status === 'pending_lead' || r.status === 'with_hr'))
       .reduce((acc, r) => acc + r.daysCount, 0);
-    const left = Math.max(0, total - taken - pending);
-    return { total, taken, pending, left };
+    const left = hasLimit ? Math.max(0, total - taken - pending) : 0;
+    return { hasLimit, total, taken, pending, left };
   };
 
   return {

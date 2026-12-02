@@ -76,6 +76,15 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(
     null
   );
+  const [greetingPhase, setGreetingPhase] = useState<'hello' | 'help'>('hello');
+
+  useEffect(() => {
+    setGreetingPhase('hello');
+    const timer = setTimeout(() => {
+      setGreetingPhase('help');
+    }, 2800);
+    return () => clearTimeout(timer);
+  }, [employee.id]);
 
   useEffect(() => {
     if (coveringOfficerId === employee.id) {
@@ -181,13 +190,15 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
       return;
     }
 
-    const available = balances[selectedType].left;
-    if (selectedDates.length > available) {
-      setFeedback({
-        type: 'error',
-        text: `You only have ${available} ${LEAVE_TYPE_META[selectedType].label} day(s) left.`,
-      });
-      return;
+    if (balances[selectedType].hasLimit) {
+      const available = balances[selectedType].left;
+      if (selectedDates.length > available) {
+        setFeedback({
+          type: 'error',
+          text: `You only have ${available} ${LEAVE_TYPE_META[selectedType].label} day(s) left.`,
+        });
+        return;
+      }
     }
 
     const overlapping = selectedDates.filter((d) => existingLeaveDates.has(d));
@@ -230,16 +241,37 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
     <div className="space-y-6">
       {/* Hero Banner */}
       <section className="bg-[#061A3A] rounded-2xl px-7 sm:px-9 py-7 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0 w-full">
           <div className="text-[11px] font-semibold tracking-[0.1em] text-[#C8A04B] uppercase mb-2">
             LEAVE MANAGEMENT · {employee.id}
           </div>
-          <h1 className="font-display font-bold text-[28px] sm:text-[32px] leading-tight text-white">
-            Good afternoon, {firstName}
-          </h1>
-          <p className="text-[14px] text-[#A8B7CE] mt-1.5">
-            Apply for leave and follow each step until HR gives the final approval.
-          </p>
+          <div className="relative overflow-hidden min-h-[38px] sm:min-h-[44px] flex items-center">
+            <AnimatePresence mode="wait">
+              {greetingPhase === 'hello' ? (
+                <motion.h1
+                  key={`hello-${employee.id}`}
+                  initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }}
+                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  exit={{ opacity: 0, y: -14, filter: 'blur(4px)' }}
+                  transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
+                  className="font-display font-bold text-[28px] sm:text-[32px] leading-tight text-white"
+                >
+                  Hello, <span className="text-[#E5B95B]">{firstName}</span>
+                </motion.h1>
+              ) : (
+                <motion.h1
+                  key={`help-${employee.id}`}
+                  initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }}
+                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  exit={{ opacity: 0, y: -14, filter: 'blur(4px)' }}
+                  transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
+                  className="font-display font-bold text-[28px] sm:text-[32px] leading-tight text-white"
+                >
+                  How can I help you?
+                </motion.h1>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       </section>
 
@@ -248,9 +280,12 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
         {LEAVE_TYPES_ORDER.map((type) => {
           const meta = LEAVE_TYPE_META[type];
           const bal = balances[type];
-          const takenPct = bal.total > 0 ? Math.min(100, (bal.taken / bal.total) * 100) : 0;
+          const takenPct =
+            bal.hasLimit && bal.total > 0 ? Math.min(100, (bal.taken / bal.total) * 100) : 0;
           const pendingPct =
-            bal.total > 0 ? Math.min(100 - takenPct, (bal.pending / bal.total) * 100) : 0;
+            bal.hasLimit && bal.total > 0
+              ? Math.min(100 - takenPct, (bal.pending / bal.total) * 100)
+              : 0;
 
           return (
             <div
@@ -260,28 +295,45 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-[13px] font-medium text-[#475569]">{meta.label}</span>
                 <span className="text-[12px] text-[#64748B] tabular-nums">
-                  Total {bal.total}
+                  {bal.hasLimit ? `Total ${bal.total}` : 'No limit'}
                 </span>
               </div>
 
-              <div className="mt-3 flex items-baseline gap-2">
-                <span className="font-display font-bold text-[32px] leading-none text-[#071A3C] tabular-nums">
-                  {bal.left}
-                </span>
-                <span className="text-[13px] text-[#64748B]">days left</span>
-              </div>
+              {bal.hasLimit ? (
+                <div className="mt-3 flex items-baseline gap-2">
+                  <span className="font-display font-bold text-[32px] leading-none text-[#071A3C] tabular-nums">
+                    {bal.left}
+                  </span>
+                  <span className="text-[13px] text-[#64748B]">days left</span>
+                </div>
+              ) : (
+                <div className="mt-3 flex items-baseline gap-2">
+                  <span className="font-display font-bold text-[26px] leading-none text-[#071A3C]">
+                    Unlimited
+                  </span>
+                </div>
+              )}
 
               <div className="h-1.5 w-full rounded-full bg-[#ECE8DD] overflow-hidden flex mt-3.5 mb-2.5">
-                {takenPct > 0 && (
+                {bal.hasLimit ? (
+                  <>
+                    {takenPct > 0 && (
+                      <div
+                        className="h-full transition-all duration-300"
+                        style={{ width: `${takenPct}%`, backgroundColor: meta.progressColor }}
+                      />
+                    )}
+                    {pendingPct > 0 && (
+                      <div
+                        className="h-full bg-[#C89B3C] transition-all duration-300"
+                        style={{ width: `${pendingPct}%` }}
+                      />
+                    )}
+                  </>
+                ) : (
                   <div
-                    className="h-full transition-all duration-300"
-                    style={{ width: `${takenPct}%`, backgroundColor: meta.progressColor }}
-                  />
-                )}
-                {pendingPct > 0 && (
-                  <div
-                    className="h-full bg-[#C89B3C] transition-all duration-300"
-                    style={{ width: `${pendingPct}%` }}
+                    className="h-full w-full opacity-35"
+                    style={{ backgroundColor: meta.progressColor }}
                   />
                 )}
               </div>
@@ -340,7 +392,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                         {currentMeta.label}
                       </span>
                       <span className="text-[11px] text-[#64748B] tabular-nums shrink-0">
-                        ({currentBalance.left})
+                        {currentBalance.hasLimit ? `(${currentBalance.left})` : '(No limit)'}
                       </span>
                     </span>
                     <ChevronDown
@@ -391,7 +443,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                                 <span className="text-[13px] font-semibold">{meta.label}</span>
                               </span>
                               <span className="flex items-center gap-2 text-[12px] text-[#64748B] tabular-nums">
-                                <span>{bal.left} left</span>
+                                <span>{bal.hasLimit ? `${bal.left} left` : 'No limit'}</span>
                                 {isSelected && <Check className="w-3.5 h-3.5 text-[#081C3E]" />}
                               </span>
                             </motion.button>
