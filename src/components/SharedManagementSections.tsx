@@ -258,10 +258,10 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
         const b = portfolioBalances[type];
         return [
           LEAVE_TYPE_META[type].label,
-          b.hasLimit ? b.total : 'No limit',
+          b.hasLimit ? b.total : '-',
           b.taken,
           b.pending,
-          b.hasLimit ? b.left : 'Unlimited',
+          b.hasLimit ? b.left : `${b.taken} taken`,
         ]
           .map(escapeCsv)
           .join(',');
@@ -674,7 +674,7 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                                 </span>
                               </td>
                               <td className="py-2.5 px-4 text-right text-[#475569]">
-                                {b.hasLimit ? b.total : 'No limit'}
+                                {b.hasLimit ? b.total : '—'}
                               </td>
                               <td className="py-2.5 px-4 text-right font-semibold text-[#0F1E36]">
                                 {b.taken}
@@ -683,7 +683,7 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                                 {b.pending}
                               </td>
                               <td className="py-2.5 px-4 text-right font-bold text-[#0E7C5B]">
-                                {b.hasLimit ? b.left : 'Unlimited'}
+                                {b.hasLimit ? b.left : `${b.taken} taken`}
                               </td>
                             </tr>
                           );

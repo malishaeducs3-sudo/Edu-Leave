@@ -281,21 +281,23 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
           const meta = LEAVE_TYPE_META[type];
           const bal = balances[type];
           const takenPct =
-            bal.hasLimit && bal.total > 0 ? Math.min(100, (bal.taken / bal.total) * 100) : 0;
+            bal.hasLimit && bal.total > 0
+              ? Math.min(100, (bal.taken / bal.total) * 100)
+              : Math.min(100, bal.taken * 10);
           const pendingPct =
             bal.hasLimit && bal.total > 0
               ? Math.min(100 - takenPct, (bal.pending / bal.total) * 100)
-              : 0;
+              : Math.min(100 - takenPct, bal.pending * 10);
 
           return (
             <div
               key={type}
-              className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4 flex flex-col justify-between"
+              className="elevated-white-card rounded-lg px-5 py-4 flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[13px] font-medium text-[#475569]">{meta.label}</span>
                 <span className="text-[12px] text-[#64748B] tabular-nums">
-                  {bal.hasLimit ? `Total ${bal.total}` : 'No limit'}
+                  {bal.hasLimit ? `Total ${bal.total}` : 'Days taken'}
                 </span>
               </div>
 
@@ -308,32 +310,26 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                 </div>
               ) : (
                 <div className="mt-3 flex items-baseline gap-2">
-                  <span className="font-display font-bold text-[26px] leading-none text-[#071A3C]">
-                    Unlimited
+                  <span className="font-display font-bold text-[32px] leading-none text-[#071A3C] tabular-nums">
+                    {bal.taken}
+                  </span>
+                  <span className="text-[13px] text-[#64748B]">
+                    {bal.taken === 1 ? 'day taken' : 'days taken'}
                   </span>
                 </div>
               )}
 
               <div className="h-1.5 w-full rounded-full bg-[#ECE8DD] overflow-hidden flex mt-3.5 mb-2.5">
-                {bal.hasLimit ? (
-                  <>
-                    {takenPct > 0 && (
-                      <div
-                        className="h-full transition-all duration-300"
-                        style={{ width: `${takenPct}%`, backgroundColor: meta.progressColor }}
-                      />
-                    )}
-                    {pendingPct > 0 && (
-                      <div
-                        className="h-full bg-[#C89B3C] transition-all duration-300"
-                        style={{ width: `${pendingPct}%` }}
-                      />
-                    )}
-                  </>
-                ) : (
+                {takenPct > 0 && (
                   <div
-                    className="h-full w-full opacity-35"
-                    style={{ backgroundColor: meta.progressColor }}
+                    className="h-full transition-all duration-300"
+                    style={{ width: `${takenPct}%`, backgroundColor: meta.progressColor }}
+                  />
+                )}
+                {pendingPct > 0 && (
+                  <div
+                    className="h-full bg-[#C89B3C] transition-all duration-300"
+                    style={{ width: `${pendingPct}%` }}
                   />
                 )}
               </div>
@@ -368,7 +364,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
               <div className="min-w-0">
                 <label
                   htmlFor="leave-type-dropdown"
-                  className="text-[12px] font-semibold text-[#0F1E36] mb-1.5 block truncate"
+                  className="text-[12px] font-semibold text-[#0F1E36] h-5 mb-2 flex items-center truncate"
                 >
                   Leave type
                 </label>
@@ -379,9 +375,9 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                     type="button"
                     aria-haspopup="listbox"
                     aria-expanded={dropdownOpen}
-                    whileTap={{ scale: 0.99 }}
+                    whileTap={{ scale: 0.985 }}
                     onClick={() => setDropdownOpen((o) => !o)}
-                    className="w-full flex items-center justify-between gap-1.5 rounded-xl bg-[#FAF8F2] border border-[#E5E0D5] hover:border-[#C49E48] px-2.5 py-2 text-left transition-colors cursor-pointer focus:outline-none focus:border-[#081C3E]"
+                    className="w-full h-[44px] flex items-center justify-between gap-1.5 rounded-lg recessed-3d-field px-3 text-left transition-all cursor-pointer focus:outline-none"
                   >
                     <span className="flex items-center gap-1.5 min-w-0">
                       <span
@@ -392,7 +388,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                         {currentMeta.label}
                       </span>
                       <span className="text-[11px] text-[#64748B] tabular-nums shrink-0">
-                        {currentBalance.hasLimit ? `(${currentBalance.left})` : '(No limit)'}
+                        {currentBalance.hasLimit ? `(${currentBalance.left})` : `(${currentBalance.taken})`}
                       </span>
                     </span>
                     <ChevronDown
@@ -443,7 +439,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                                 <span className="text-[13px] font-semibold">{meta.label}</span>
                               </span>
                               <span className="flex items-center gap-2 text-[12px] text-[#64748B] tabular-nums">
-                                <span>{bal.hasLimit ? `${bal.left} left` : 'No limit'}</span>
+                                <span>{bal.hasLimit ? `${bal.left} left` : `${bal.taken} taken`}</span>
                                 {isSelected && <Check className="w-3.5 h-3.5 text-[#081C3E]" />}
                               </span>
                             </motion.button>
@@ -459,7 +455,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
               <div className="min-w-0">
                 <label
                   htmlFor="employee-name-dropdown"
-                  className="text-[12px] font-semibold text-[#0F1E36] mb-1.5 block truncate"
+                  className="text-[12px] font-semibold text-[#0F1E36] h-5 mb-2 flex items-center truncate"
                 >
                   Employee name
                 </label>
@@ -470,9 +466,9 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                     type="button"
                     aria-haspopup="listbox"
                     aria-expanded={empDropdownOpen}
-                    whileTap={{ scale: 0.99 }}
+                    whileTap={{ scale: 0.985 }}
                     onClick={() => setEmpDropdownOpen((o) => !o)}
-                    className="w-full flex items-center justify-between gap-1.5 rounded-xl bg-[#FAF8F2] border border-[#E5E0D5] hover:border-[#C49E48] px-2.5 py-2 text-left transition-colors cursor-pointer focus:outline-none focus:border-[#081C3E]"
+                    className="w-full h-[44px] flex items-center justify-between gap-1.5 rounded-lg recessed-3d-field px-3 text-left transition-all cursor-pointer focus:outline-none"
                   >
                     <span className="flex items-center gap-1.5 min-w-0">
                       <span className="w-5 h-5 rounded-full bg-[#EAF0F9] text-[#1E3A63] text-[9px] font-bold flex items-center justify-center shrink-0">
@@ -568,7 +564,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
               <div className="min-w-0">
                 <label
                   htmlFor="covering-officer-dropdown"
-                  className="text-[12px] font-semibold text-[#0F1E36] mb-1.5 block truncate"
+                  className="text-[12px] font-semibold text-[#0F1E36] h-5 mb-2 flex items-center truncate"
                   title="Covering Officer name"
                 >
                   Covering Officer name
@@ -580,9 +576,9 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                     type="button"
                     aria-haspopup="listbox"
                     aria-expanded={coveringDropdownOpen}
-                    whileTap={{ scale: 0.99 }}
+                    whileTap={{ scale: 0.985 }}
                     onClick={() => setCoveringDropdownOpen((o) => !o)}
-                    className="w-full flex items-center justify-between gap-1.5 rounded-xl bg-[#FAF8F2] border border-[#E5E0D5] hover:border-[#C49E48] px-2.5 py-2 text-left transition-colors cursor-pointer focus:outline-none focus:border-[#081C3E]"
+                    className="w-full h-[44px] flex items-center justify-between gap-1.5 rounded-lg recessed-3d-field px-3 text-left transition-all cursor-pointer focus:outline-none"
                   >
                     {coveringOfficer ? (
                       <span className="flex items-center gap-1.5 min-w-0">
@@ -712,7 +708,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                   ? 'Write details for your replace duty leave (e.g. worked on Sunday, taking replacement off)'
                   : 'Write why you need leave (e.g. family event, medical appointment)'
               }
-              className="w-full rounded-xl bg-[#FAF8F2] border border-[#E5E0D5] px-4 py-3 text-[13.5px] text-[#0F1E36] placeholder:text-[#8E96A4] focus:outline-none focus:border-[#C49E48] focus:ring-1 focus:ring-[#C49E48] resize-y min-h-[132px] transition-colors"
+              className="w-full rounded-lg recessed-3d-textarea px-4 py-3.5 text-[13.5px] text-[#0F1E36] placeholder:text-[#8690A0] focus:outline-none resize-y min-h-[140px] transition-all"
             />
 
             {selectedDates.length > 0 && (
@@ -764,15 +760,15 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
 
           {/* Right Column: Dates & Interactive Calendar */}
           <div className="lg:col-span-6">
-            <div className="flex items-center justify-between mb-2.5">
-              <div className="text-[13px] font-semibold text-[#0F1E36]">Dates</div>
+            <div className="h-5 mb-2 flex items-center justify-between">
+              <div className="text-[12px] font-semibold text-[#0F1E36]">Dates</div>
               {selectedDates.length > 0 && (
                 <motion.button
                   type="button"
                   whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.96 }}
                   onClick={handleClearDates}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[11.5px] font-semibold text-[#B91C1C] hover:bg-[#FEE2E2] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[11px] font-semibold text-[#B91C1C] hover:bg-[#FEE2E2] transition-colors cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                   Clear dates ({selectedDates.length})
@@ -781,37 +777,37 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center bg-[#F6F3EC] border border-[#E8E3D8] rounded-xl p-1">
+              <div className="h-[44px] inline-flex items-center recessed-3d-tray-white rounded-lg p-1 gap-1">
                 <motion.button
                   type="button"
-                  whileTap={{ scale: 0.97 }}
+                  whileTap={{ scale: 0.96 }}
                   onClick={() => setDateMode('pick')}
-                  className={`relative px-3.5 py-1 rounded-lg text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    dateMode === 'pick' ? 'text-white' : 'text-[#556378] hover:text-[#081C3E]'
+                  className={`relative h-full px-4 rounded-md text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center ${
+                    dateMode === 'pick' ? 'text-white' : 'text-[#4F5D73] hover:text-[#081C3E]'
                   }`}
                 >
                   {dateMode === 'pick' && (
                     <motion.span
                       layoutId="emp-date-mode"
                       transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                      className="absolute inset-0 rounded-lg bg-[#081C3E]"
+                      className="absolute inset-0 rounded-md raised-3d-pill"
                     />
                   )}
                   <span className="relative z-10">Pick days</span>
                 </motion.button>
                 <motion.button
                   type="button"
-                  whileTap={{ scale: 0.97 }}
+                  whileTap={{ scale: 0.96 }}
                   onClick={() => setDateMode('replace')}
-                  className={`relative px-3.5 py-1 rounded-lg text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    dateMode === 'replace' ? 'text-white' : 'text-[#556378] hover:text-[#081C3E]'
+                  className={`relative h-full px-4 rounded-md text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center ${
+                    dateMode === 'replace' ? 'text-white' : 'text-[#4F5D73] hover:text-[#081C3E]'
                   }`}
                 >
                   {dateMode === 'replace' && (
                     <motion.span
                       layoutId="emp-date-mode"
                       transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                      className="absolute inset-0 rounded-lg bg-[#081C3E]"
+                      className="absolute inset-0 rounded-md raised-3d-pill"
                     />
                   )}
                   <span className="relative z-10">Replace</span>

@@ -189,7 +189,7 @@ export const HrView: React.FC<HrViewProps> = ({
     {
       id: 'attendance' as const,
       title: 'Attendance',
-      description: 'Khata entry, logs & 1-click PDF',
+      description: 'Register Book, logs & 1-click PDF',
       badge: `${employees.length} tracked`,
       icon: Clock,
     },

@@ -38,6 +38,13 @@ export const INITIAL_LEAVE_RULES: LeaveRule[] = [
     description: 'Sick leave exceeding 2 consecutive days requires a medical prescription or note upon return.',
     category: 'Compliance',
   },
+  {
+    id: 'rule-5',
+    title: 'Office Hours & Punctuality',
+    description:
+      'Official office hours are 8:15 AM to 4:15 PM. Check-ins between 8:00 AM and 8:15 AM count as Just Time; arrivals at 8:16 AM or later are marked Late.',
+    category: 'Attendance',
+  },
 ];
 
 export const LEAVE_TYPE_META: Record<LeaveType, LeaveTypeMeta> = {

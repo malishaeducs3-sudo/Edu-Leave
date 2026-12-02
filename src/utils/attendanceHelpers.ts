@@ -8,10 +8,16 @@ import {
 import { TODAY_ISO } from '../data/seedData';
 import { isSundayIso } from './leaveHelpers';
 
+export const OFFICE_HOURS = {
+  start: '08:15',
+  end: '16:15',
+  startLabel: '8:15 AM',
+  endLabel: '4:15 PM',
+};
+
 export const ATTENDANCE_RULES = {
-  onTimeStartMinutes: 7 * 60, // 7:00 AM
-  onTimeCutoffMinutes: 8 * 60, // 8:00 AM
-  graceCutoffMinutes: 8 * 60 + 15, // 8:15 AM (8:01–8:15 within 15 min, 8:16+ late)
+  earlyCutoffMinutes: 8 * 60, // Before 8:00 AM -> On Time
+  justTimeEndMinutes: 8 * 60 + 15, // 8:00 AM – 8:15 AM -> Just Time, 8:16 AM+ -> Late
 };
 
 export function parseTimeToMinutes(hhmm: string): number | null {
@@ -26,8 +32,8 @@ export function parseTimeToMinutes(hhmm: string): number | null {
 export function classifyInTime(inTime: string): AttendancePunctualityStatus {
   const mins = parseTimeToMinutes(inTime);
   if (mins === null) return 'absent';
-  if (mins <= ATTENDANCE_RULES.onTimeCutoffMinutes) return 'on_time';
-  if (mins <= ATTENDANCE_RULES.graceCutoffMinutes) return 'within_15';
+  if (mins < ATTENDANCE_RULES.earlyCutoffMinutes) return 'on_time';
+  if (mins <= ATTENDANCE_RULES.justTimeEndMinutes) return 'within_15';
   return 'late';
 }
 
@@ -60,6 +66,36 @@ export function getMonthDates(yearMonth: string): string[] {
   const list: string[] = [];
   for (let d = 1; d <= daysInMonth; d++) {
     list.push(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+  }
+  return list;
+}
+
+export function getLiveTodayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+}
+
+export function getDatesInRange(fromIso: string, toIso: string, maxDays = 90): string[] {
+  if (!fromIso && !toIso) return [];
+  const a = fromIso || toIso;
+  const b = toIso || fromIso;
+  const [startIso, endIso] = a <= b ? [a, b] : [b, a];
+  const [sy, sm, sd] = startIso.split('-').map(Number);
+  const [ey, em, ed] = endIso.split('-').map(Number);
+  if (!sy || !sm || !sd || !ey || !em || !ed) return [];
+
+  const cursor = new Date(sy, sm - 1, sd);
+  const end = new Date(ey, em - 1, ed);
+  const list: string[] = [];
+  while (cursor <= end && list.length < maxDays) {
+    list.push(
+      `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(
+        cursor.getDate()
+      ).padStart(2, '0')}`
+    );
+    cursor.setDate(cursor.getDate() + 1);
   }
   return list;
 }
@@ -179,7 +215,9 @@ export function computeEmployeeMonthlySummary(
       : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
   const punctualityPercent =
-    presentDays > 0 ? Math.round((onTimeDays / presentDays) * 100) : 0;
+    presentDays > 0
+      ? Math.round(((onTimeDays + within15Days) / presentDays) * 100)
+      : 0;
 
   return {
     employee,
@@ -358,7 +396,7 @@ export interface ParsedKhataLine {
 export function parseKhataBulkLines(
   text: string,
   employees: Employee[],
-  defaultOutTime = '17:00'
+  defaultOutTime = '16:15'
 ): ParsedKhataLine[] {
   const lines = text.split(/\r?\n/);
   const results: ParsedKhataLine[] = [];

@@ -81,10 +81,10 @@ export async function downloadEmployeePortfolioPdf(
             <span>${escapeHtml(meta.label)}</span>
           </span>
         </td>
-        <td style="padding:11px 16px;font-size:13px;text-align:right;color:#475569;font-variant-numeric:tabular-nums;">${b.hasLimit ? b.total : 'No limit'}</td>
+        <td style="padding:11px 16px;font-size:13px;text-align:right;color:#475569;font-variant-numeric:tabular-nums;">${b.hasLimit ? b.total : '—'}</td>
         <td style="padding:11px 16px;font-size:13px;text-align:right;font-weight:600;color:#0F1E36;font-variant-numeric:tabular-nums;">${b.taken}</td>
         <td style="padding:11px 16px;font-size:13px;text-align:right;color:#9A6B16;font-variant-numeric:tabular-nums;">${b.pending}</td>
-        <td style="padding:11px 16px;font-size:13px;text-align:right;font-weight:700;color:#0E7C5B;font-variant-numeric:tabular-nums;">${b.hasLimit ? b.left : 'Unlimited'}</td>
+        <td style="padding:11px 16px;font-size:13px;text-align:right;font-weight:700;color:#0E7C5B;font-variant-numeric:tabular-nums;">${b.hasLimit ? b.left : `${b.taken} taken`}</td>
       </tr>
     `;
   }).join('');

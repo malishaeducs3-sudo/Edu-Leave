@@ -33,3 +33,69 @@
     transparent 10px
   );
 }
+
+/* Crisp Elevated White Box Surfaces (White Fill + Crisp Border + Bottom Drop Shadow) */
+.recessed-3d-tray,
+.recessed-3d-tray-white {
+  background: #FFFFFF;
+  border: 1px solid #B5BBC5;
+  box-shadow:
+    0 9px 16px -6px rgba(15, 23, 42, 0.22),
+    0 3px 6px -2px rgba(15, 23, 42, 0.12);
+}
+
+.recessed-3d-field {
+  background: #FFFFFF;
+  border: 1px solid #B5BBC5;
+  box-shadow:
+    0 9px 16px -6px rgba(15, 23, 42, 0.22),
+    0 3px 6px -2px rgba(15, 23, 42, 0.12);
+}
+
+.recessed-3d-field:hover {
+  border-color: #9DA5B2;
+  box-shadow:
+    0 11px 18px -6px rgba(15, 23, 42, 0.26),
+    0 4px 8px -2px rgba(15, 23, 42, 0.14);
+}
+
+.recessed-3d-field:focus,
+.recessed-3d-field:focus-visible {
+  border-color: #C49635;
+  box-shadow:
+    0 9px 16px -6px rgba(15, 23, 42, 0.22),
+    0 3px 6px -2px rgba(15, 23, 42, 0.12),
+    0 0 0 2px rgba(196, 150, 53, 0.2);
+}
+
+.recessed-3d-textarea {
+  background: #FFFFFF;
+  border: 1px solid #B5BBC5;
+  box-shadow:
+    0 10px 18px -6px rgba(15, 23, 42, 0.22),
+    0 4px 7px -2px rgba(15, 23, 42, 0.12);
+}
+
+.recessed-3d-textarea:focus {
+  border-color: #C49635;
+  box-shadow:
+    0 10px 18px -6px rgba(15, 23, 42, 0.22),
+    0 4px 7px -2px rgba(15, 23, 42, 0.12),
+    0 0 0 2px rgba(196, 150, 53, 0.2);
+}
+
+.elevated-white-card {
+  background: #FFFFFF;
+  border: 1px solid #B5BBC5;
+  box-shadow:
+    0 10px 18px -6px rgba(15, 23, 42, 0.2),
+    0 4px 7px -2px rgba(15, 23, 42, 0.1);
+}
+
+.raised-3d-pill {
+  background: linear-gradient(180deg, #0D2959 0%, #081C3E 55%, #05132C 100%);
+  box-shadow:
+    0 1.5px 3.5px rgba(6, 26, 58, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+

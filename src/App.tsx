@@ -99,9 +99,16 @@ function loadPersistedState(): PersistedState {
               : INITIAL_DEPARTMENTS,
           requests: parsed.requests,
           holidays: mergedHolidays,
-          leaveRules: Array.isArray(parsed.leaveRules)
-            ? parsed.leaveRules
-            : INITIAL_LEAVE_RULES,
+          leaveRules: (() => {
+            const loaded = Array.isArray(parsed.leaveRules)
+              ? parsed.leaveRules
+              : INITIAL_LEAVE_RULES;
+            const officeRule = INITIAL_LEAVE_RULES.find((r) => r.id === 'rule-5');
+            if (officeRule && !loaded.some((r) => r.id === 'rule-5')) {
+              return [...loaded, officeRule];
+            }
+            return loaded;
+          })(),
           portfolioNotes:
             parsed.portfolioNotes && typeof parsed.portfolioNotes === 'object'
               ? parsed.portfolioNotes
@@ -282,22 +289,6 @@ export default function App() {
       window.history.replaceState({}, '', url.toString());
     } catch {
       // Ignore history API errors
-    }
-  };
-
-  const handleLockPortal = () => {
-    setTeamLeadUnlocked(false);
-    setHrUnlocked(false);
-    setRole('employee');
-    setActiveTab('primary');
-    try {
-      localStorage.removeItem(SESSION_KEY);
-      const url = new URL(window.location.href);
-      url.searchParams.delete('portal');
-      url.searchParams.delete('role');
-      window.history.replaceState({}, '', url.toString());
-    } catch {
-      // Ignore
     }
   };
 
@@ -499,33 +490,6 @@ export default function App() {
     if (nextHrPin.trim()) setHrPin(nextHrPin.trim());
   };
 
-  const handleResetDemo = () => {
-    setEmployees(INITIAL_EMPLOYEES);
-    setDepartments(INITIAL_DEPARTMENTS);
-    setRequests(INITIAL_REQUESTS);
-    setHolidays(INITIAL_PUBLIC_HOLIDAYS);
-    setLeaveRules(INITIAL_LEAVE_RULES);
-    setPortfolioNotes({});
-    setAttendanceRecords([]);
-    setActiveEmployeeId('EMP-001');
-    setTeamLeadPin(TEAM_LEAD_PIN);
-    setHrPin(HR_PIN);
-    setTeamLeadUnlocked(false);
-    setHrUnlocked(false);
-    setRole('employee');
-    setActiveTab('primary');
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(SESSION_KEY);
-      const url = new URL(window.location.href);
-      url.searchParams.delete('portal');
-      url.searchParams.delete('role');
-      window.history.replaceState({}, '', url.toString());
-    } catch {
-      // Ignore
-    }
-  };
-
   const renderMainContent = () => {
     if (role === 'employee') {
       return (
@@ -673,10 +637,7 @@ export default function App() {
         <Header
           role={role}
           onRoleChange={handleRoleChange}
-          activeTab={activeTab}
           onTabChange={handleTabChange}
-          onResetDemo={handleResetDemo}
-          onLockPortal={handleLockPortal}
         />
 
         <main className="max-w-[1160px] mx-auto px-4 sm:px-6 py-7 sm:py-8">
