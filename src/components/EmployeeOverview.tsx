@@ -703,12 +703,8 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
               rows={5}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder={
-                dateMode === 'replace'
-                  ? 'Write details for your replace duty leave (e.g. worked on Sunday, taking replacement off)'
-                  : 'Write why you need leave (e.g. family event, medical appointment)'
-              }
-              className="w-full rounded-lg recessed-3d-textarea px-4 py-3.5 text-[13.5px] text-[#0F1E36] placeholder:text-[#8690A0] focus:outline-none resize-y min-h-[140px] transition-all"
+              placeholder="Write why you need leave (e.g. family event, medical appointment)"
+              className="w-full rounded-lg recessed-3d-textarea px-4 py-3.5 text-[13.5px] text-[#0F1E36] placeholder:text-[#8690A0] focus:outline-none resize-y h-[140px] min-h-[140px] transition-all"
             />
 
             {selectedDates.length > 0 && (
@@ -782,14 +778,19 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                   type="button"
                   whileTap={{ scale: 0.96 }}
                   onClick={() => setDateMode('pick')}
-                  className={`relative h-full px-4 rounded-md text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center ${
+                  className={`relative h-full min-w-[96px] justify-center px-4 rounded-md text-[12.5px] font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap flex items-center ${
                     dateMode === 'pick' ? 'text-white' : 'text-[#4F5D73] hover:text-[#081C3E]'
                   }`}
                 >
                   {dateMode === 'pick' && (
                     <motion.span
                       layoutId="emp-date-mode"
-                      transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                      animate={{ scaleX: [1.14, 0.97, 1], scaleY: [0.92, 1.02, 1] }}
+                      transition={{
+                        layout: { type: 'spring', stiffness: 170, damping: 16, mass: 1.15 },
+                        duration: 0.42,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
                       className="absolute inset-0 rounded-md raised-3d-pill"
                     />
                   )}
@@ -799,14 +800,19 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                   type="button"
                   whileTap={{ scale: 0.96 }}
                   onClick={() => setDateMode('replace')}
-                  className={`relative h-full px-4 rounded-md text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center ${
+                  className={`relative h-full min-w-[96px] justify-center px-4 rounded-md text-[12.5px] font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap flex items-center ${
                     dateMode === 'replace' ? 'text-white' : 'text-[#4F5D73] hover:text-[#081C3E]'
                   }`}
                 >
                   {dateMode === 'replace' && (
                     <motion.span
                       layoutId="emp-date-mode"
-                      transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                      animate={{ scaleX: [1.14, 0.97, 1], scaleY: [0.92, 1.02, 1] }}
+                      transition={{
+                        layout: { type: 'spring', stiffness: 170, damping: 16, mass: 1.15 },
+                        duration: 0.42,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
                       className="absolute inset-0 rounded-md raised-3d-pill"
                     />
                   )}
@@ -815,29 +821,36 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
               </div>
             </div>
 
-            {dateMode === 'replace' && (
-              <div className="mt-2.5 rounded-xl bg-[#FAF8F2] border border-[#EAE4D7] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="text-[12px] text-[#475569]">
-                  <span className="font-semibold text-[#0F1E36]">Replace duty:</span> Select your
-                  dates below (Sundays & holidays are selectable).
-                </div>
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="replace-duty-date"
-                    className="text-[11.5px] font-medium text-[#64748B] whitespace-nowrap"
-                  >
-                    Duty worked date:
-                  </label>
-                  <input
-                    id="replace-duty-date"
-                    type="date"
-                    value={replaceDutyDate}
-                    onChange={(e) => setReplaceDutyDate(e.target.value)}
-                    className="px-2.5 py-1 rounded-lg bg-white border border-[#E2DDD1] text-[12px] text-[#0F1E36] focus:outline-none focus:border-[#C49E48]"
-                  />
-                </div>
-              </div>
-            )}
+            {/* Fixed-height helper strip prevents calendar/page vertical shift on Pick days <-> Replace toggle */}
+            <div className="mt-2.5 h-[46px] rounded-lg bg-[#FAF8F2] border border-[#EAE4D7] px-3.5 flex items-center justify-between gap-2 overflow-hidden">
+              {dateMode === 'replace' ? (
+                <>
+                  <span className="text-[12px] text-[#475569] truncate">
+                    <span className="font-semibold text-[#0F1E36]">Replace duty:</span> Select off
+                    dates below.
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <label
+                      htmlFor="replace-duty-date"
+                      className="text-[11.5px] font-medium text-[#64748B] whitespace-nowrap"
+                    >
+                      Duty worked:
+                    </label>
+                    <input
+                      id="replace-duty-date"
+                      type="date"
+                      value={replaceDutyDate}
+                      onChange={(e) => setReplaceDutyDate(e.target.value)}
+                      className="px-2 py-1 rounded-md bg-white border border-[#E2DDD1] text-[12px] text-[#0F1E36] focus:outline-none focus:border-[#C49E48]"
+                    />
+                  </div>
+                </>
+              ) : (
+                <span className="text-[12px] text-[#64748B] truncate">
+                  Click one or more dates on the calendar below to select your leave days.
+                </span>
+              )}
+            </div>
 
             {/* Monthly Calendar Picker */}
             <div className="bg-[#F7F4EB] border border-[#EAE4D7] rounded-2xl p-4 mt-3">

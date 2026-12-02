@@ -11,7 +11,14 @@ import {
   Users,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Employee, LeaveRequest, NavTab, PublicHoliday, RequestStatus } from '../types/leave';
+import {
+  AttendanceRecord,
+  Employee,
+  LeaveRequest,
+  NavTab,
+  PublicHoliday,
+  RequestStatus,
+} from '../types/leave';
 import { LEAVE_TYPE_META } from '../data/seedData';
 import {
   calculateEmployeeBalances,
@@ -19,6 +26,7 @@ import {
   formatShortDate,
 } from '../utils/leaveHelpers';
 import { ChangePasswordModal } from './ChangePasswordModal';
+import { EmployeeDigitalProfile } from './EmployeeDigitalProfile';
 import { TeamCalendarView } from './TeamCalendarView';
 import {
   EmployeePortfolioSection,
@@ -38,10 +46,13 @@ interface TeamLeadViewProps {
   onLeadDecision: (requestId: string, decision: 'approve' | 'decline', note: string) => void;
   onDeleteRequest: (requestId: string) => void;
   onAddEmployee: (employee: Omit<Employee, 'initials' | 'teamLeadName'>) => void;
+  onUpdateEmployee: (employee: Employee) => void;
   onDeleteEmployee: (employeeId: string) => void;
   onSavePortfolioNote: (employeeId: string, note: string) => void;
   onAddHoliday: (holiday: PublicHoliday) => void;
   onRemoveHoliday: (date: string) => void;
+  onToggleApproveHoliday: (date: string) => void;
+  attendanceRecords: AttendanceRecord[];
 }
 
 type LeadSectionBox = 'requests' | 'calendar' | 'portfolio' | 'holidays';
@@ -60,10 +71,13 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
   onLeadDecision,
   onDeleteRequest,
   onAddEmployee,
+  onUpdateEmployee,
   onDeleteEmployee,
   onSavePortfolioNote,
   onAddHoliday,
   onRemoveHoliday,
+  onToggleApproveHoliday,
+  attendanceRecords,
 }) => {
   const [activeBox, setActiveBox] = useState<LeadSectionBox>('requests');
   const [requestsMode, setRequestsMode] = useState<RequestsViewMode>('pending');
@@ -75,6 +89,12 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
   const [deptFilter, setDeptFilter] = useState<string>('all');
   const [queueSearch, setQueueSearch] = useState('');
   const [portfolioModalEmpId, setPortfolioModalEmpId] = useState<string | null>(null);
+  const [selectedProfileEmpId, setSelectedProfileEmpId] = useState<string>(
+    () => employees[0]?.id || 'EMP-001'
+  );
+
+  const activeProfileEmp =
+    employees.find((e) => e.id === selectedProfileEmpId) || employees[0];
 
   useEffect(() => {
     if (activeTab === 'calendar') {
@@ -719,7 +739,7 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
           </motion.div>
         )}
 
-        {activeBox === 'portfolio' && (
+        {activeBox === 'portfolio' && activeProfileEmp && (
           <motion.section
             key="lead-box-portfolio"
             initial={{ opacity: 0, y: 8 }}
@@ -728,19 +748,18 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             className="bg-white border border-[#EAE5DA] rounded-2xl p-6 sm:p-7"
           >
-            <EmployeePortfolioSection
-              isActiveTab={true}
+            <EmployeeDigitalProfile
+              employee={activeProfileEmp}
               employees={employees}
               departments={departments}
               requests={requests}
-              portfolioNotes={portfolioNotes}
-              portfolioModalEmpId={portfolioModalEmpId}
-              onOpenPortfolioModal={setPortfolioModalEmpId}
-              onClosePortfolioModal={() => setPortfolioModalEmpId(null)}
-              onAddEmployee={onAddEmployee}
-              onDeleteEmployee={onDeleteEmployee}
-              onDeleteRequest={onDeleteRequest}
-              onSavePortfolioNote={onSavePortfolioNote}
+              holidays={holidays}
+              records={attendanceRecords}
+              portfolioNote={portfolioNotes[activeProfileEmp.id] || ''}
+              onSelectEmployee={setSelectedProfileEmpId}
+              onSaveNote={onSavePortfolioNote}
+              onUpdateEmployee={onUpdateEmployee}
+              onCreateEmployee={onAddEmployee}
             />
           </motion.section>
         )}
@@ -758,6 +777,7 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
               holidays={holidays}
               onAddHoliday={onAddHoliday}
               onRemoveHoliday={onRemoveHoliday}
+              onToggleApproveHoliday={onToggleApproveHoliday}
             />
           </motion.section>
         )}

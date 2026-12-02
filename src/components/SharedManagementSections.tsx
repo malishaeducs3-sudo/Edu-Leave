@@ -297,7 +297,7 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
   return (
     <>
       {isActiveTab && (
-      <div className="mt-5 space-y-5">
+      <div className="space-y-5">
         {/* Search, Department Filter, Add New Employee & View Mode Toolbar */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[#FAF8F2] border border-[#EAE5D9] rounded-2xl p-3.5">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
@@ -1109,16 +1109,19 @@ interface PublicHolidaysSectionProps {
   holidays: PublicHoliday[];
   onAddHoliday: (holiday: PublicHoliday) => void;
   onRemoveHoliday: (date: string) => void;
+  onToggleApproveHoliday?: (date: string) => void;
 }
 
 export const PublicHolidaysSection: React.FC<PublicHolidaysSectionProps> = ({
   holidays,
   onAddHoliday,
   onRemoveHoliday,
+  onToggleApproveHoliday,
 }) => (
   <PublicHolidaysShowcase
     holidays={holidays}
     onAddHoliday={onAddHoliday}
     onRemoveHoliday={onRemoveHoliday}
+    onToggleApproveHoliday={onToggleApproveHoliday}
   />
 );

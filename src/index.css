@@ -6,6 +6,10 @@
     --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
 
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #FAF8F2;
@@ -99,3 +103,55 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
+@keyframes ticker-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-marquee-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  animation: ticker-scroll 38s linear infinite;
+  will-change: transform;
+}
+
+.ticker-marquee-container:hover .ticker-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-marquee-track {
+    animation: none;
+  }
+}
+
+/* Sunken / Debossed Numeric Effect on White Surface */
+.debossed-clock-well {
+  background: linear-gradient(180deg, #E8EDF4 0%, #F4F7FB 55%, #FFFFFF 100%);
+  border: 1px solid #D3DAE6;
+  box-shadow:
+    inset 0 6px 14px rgba(15, 23, 42, 0.16),
+    inset 0 2px 4px rgba(15, 23, 42, 0.12),
+    0 1.5px 0 rgba(255, 255, 255, 1);
+}
+
+.debossed-clock-numeral {
+  background: linear-gradient(180deg, #1E293B 0%, #475569 52%, #7D899C 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1.5px 0 rgba(255, 255, 255, 0.95))
+    drop-shadow(0 -1px 0 rgba(15, 23, 42, 0.22));
+}
+
+.debossed-clock-colon {
+  color: #9A6B16;
+  text-shadow:
+    0 -1px 1px rgba(15, 23, 42, 0.25),
+    0 1.5px 0 rgba(255, 255, 255, 0.95);
+}

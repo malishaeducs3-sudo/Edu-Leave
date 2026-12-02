@@ -16,8 +16,8 @@ export const OFFICE_HOURS = {
 };
 
 export const ATTENDANCE_RULES = {
-  earlyCutoffMinutes: 8 * 60, // Before 8:00 AM -> On Time
-  justTimeEndMinutes: 8 * 60 + 15, // 8:00 AM – 8:15 AM -> Just Time, 8:16 AM+ -> Late
+  earlyCutoffMinutes: 8 * 60 + 15, // Up to 8:15 AM (including 8:00–8:15) -> On Time
+  justTimeEndMinutes: 8 * 60 + 15, // 8:16 AM+ -> Late
 };
 
 export function parseTimeToMinutes(hhmm: string): number | null {
@@ -32,8 +32,7 @@ export function parseTimeToMinutes(hhmm: string): number | null {
 export function classifyInTime(inTime: string): AttendancePunctualityStatus {
   const mins = parseTimeToMinutes(inTime);
   if (mins === null) return 'absent';
-  if (mins < ATTENDANCE_RULES.earlyCutoffMinutes) return 'on_time';
-  if (mins <= ATTENDANCE_RULES.justTimeEndMinutes) return 'within_15';
+  if (mins <= ATTENDANCE_RULES.earlyCutoffMinutes) return 'on_time';
   return 'late';
 }
 
@@ -277,12 +276,9 @@ export function generateInitialAttendanceRecords(
 
       const roll = deterministicHash(`${emp.id}-${iso}`) % 100;
       let inMins: number;
-      if (roll < 64) {
-        // 7:25 AM – 8:00 AM (On Time)
-        inMins = 7 * 60 + 25 + (deterministicHash(`${emp.id}-${iso}-m`) % 36);
-      } else if (roll < 86) {
-        // 8:01 AM – 8:15 AM (Within 15 min)
-        inMins = 8 * 60 + 1 + (deterministicHash(`${emp.id}-${iso}-g`) % 15);
+      if (roll < 86) {
+        // 7:25 AM – 8:15 AM (On Time)
+        inMins = 7 * 60 + 25 + (deterministicHash(`${emp.id}-${iso}-m`) % 51);
       } else {
         // 8:16 AM – 8:52 AM (Late)
         inMins = 8 * 60 + 16 + (deterministicHash(`${emp.id}-${iso}-l`) % 37);

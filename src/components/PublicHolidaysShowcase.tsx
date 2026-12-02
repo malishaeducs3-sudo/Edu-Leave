@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Award,
   Calendar,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -36,8 +37,10 @@ import krishnaImg from '../assets/images/holiday_krishna_1796180554243.jpg';
 
 interface PublicHolidaysShowcaseProps {
   holidays: PublicHoliday[];
-  onAddHoliday: (holiday: PublicHoliday) => void;
-  onRemoveHoliday: (date: string) => void;
+  onAddHoliday?: (holiday: PublicHoliday) => void;
+  onRemoveHoliday?: (date: string) => void;
+  onToggleApproveHoliday?: (date: string) => void;
+  readOnly?: boolean;
 }
 
 const MONTHS_UPPER = [
@@ -750,9 +753,12 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
   holidays,
   onAddHoliday,
   onRemoveHoliday,
+  onToggleApproveHoliday,
+  readOnly = false,
 }) => {
   const [yearFilter, setYearFilter] = useState<'all' | '2026' | '2027'>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | HolidayCategory>('all');
+  const [approvalFilter, setApprovalFilter] = useState<'all' | 'approved' | 'pending'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddPanel, setShowAddPanel] = useState(false);
 
@@ -761,6 +767,7 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
   const [newDate, setNewDate] = useState('');
   const [newCategory, setNewCategory] = useState<'auto' | HolidayCategory>('auto');
   const [newNote, setNewNote] = useState('');
+  const [newApproved, setNewApproved] = useState(false);
 
   // Spotlight modal state
   const [spotlightDate, setSpotlightDate] = useState<string | null>(null);
@@ -771,6 +778,16 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
     [holidays]
   );
 
+  const approvalCounts = useMemo(() => {
+    let approved = 0;
+    let pending = 0;
+    for (const h of sortedHolidays) {
+      if (h.approved === false) pending++;
+      else approved++;
+    }
+    return { approved, pending };
+  }, [sortedHolidays]);
+
   const nextUpcomingHoliday = useMemo(() => {
     const upcoming = sortedHolidays.find((h) => h.date >= TODAY_ISO);
     return upcoming || sortedHolidays[0] || null;
@@ -780,6 +797,11 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
     const q = searchQuery.trim().toLowerCase();
     return sortedHolidays.filter((h) => {
       if (yearFilter !== 'all' && !h.date.startsWith(yearFilter)) return false;
+      if (!readOnly && approvalFilter !== 'all') {
+        const isApproved = h.approved !== false;
+        if (approvalFilter === 'approved' && !isApproved) return false;
+        if (approvalFilter === 'pending' && isApproved) return false;
+      }
       const theme = getHolidayVisuals(h);
       if (categoryFilter !== 'all' && theme.category !== categoryFilter) return false;
       if (q) {
@@ -793,7 +815,7 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
       }
       return true;
     });
-  }, [sortedHolidays, yearFilter, categoryFilter, searchQuery]);
+  }, [sortedHolidays, yearFilter, approvalFilter, readOnly, categoryFilter, searchQuery]);
 
   const yearCounts = useMemo(() => {
     let y2026 = 0;
@@ -819,7 +841,7 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim() || !newDate) return;
+    if (readOnly || !onAddHoliday || !newName.trim() || !newDate) return;
     const resolvedCategory =
       newCategory === 'auto' ? inferCategory(newName.trim()) : newCategory;
     onAddHoliday({
@@ -827,11 +849,13 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
       name: newName.trim(),
       category: resolvedCategory,
       note: newNote.trim() || undefined,
+      approved: newApproved,
     });
     setNewName('');
     setNewDate('');
     setNewCategory('auto');
     setNewNote('');
+    setNewApproved(false);
     setShowAddPanel(false);
   };
 
@@ -878,16 +902,18 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
               balances, team calendars, and replace-duty workflows.
             </p>
             <div className="pt-1 flex flex-wrap items-center gap-3">
-              <motion.button
-                type="button"
-                whileHover={{ y: -1, scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => setShowAddPanel((prev) => !prev)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C49635] hover:bg-[#D4A745] text-[#061A3A] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-sm"
-              >
-                {showAddPanel ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                <span>{showAddPanel ? 'Close form' : 'Add public holiday'}</span>
-              </motion.button>
+              {!readOnly && (
+                <motion.button
+                  type="button"
+                  whileHover={{ y: -1, scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => setShowAddPanel((prev) => !prev)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C49635] hover:bg-[#D4A745] text-[#061A3A] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-sm"
+                >
+                  {showAddPanel ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  <span>{showAddPanel ? 'Close form' : 'Add public holiday'}</span>
+                </motion.button>
+              )}
               <span className="text-[12.5px] text-[#A8B7CE] tabular-nums">
                 {sortedHolidays.length} total dates · {yearCounts.y2027} in 2027
               </span>
@@ -1032,17 +1058,29 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
               </div>
             </div>
 
-            <div>
-              <label className="block text-[12px] font-semibold text-[#334155] mb-1">
-                Short observance description (optional)
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="flex-1">
+                <label className="block text-[12px] font-semibold text-[#334155] mb-1">
+                  Short observance description (optional)
+                </label>
+                <input
+                  type="text"
+                  value={newNote}
+                  onChange={(e) => setNewNote(e.target.value)}
+                  placeholder="Brief cultural or company note shown on the holiday card..."
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E2DDD1] text-[13px] text-[#0F1E36] focus:outline-none focus:border-[#C49E48]"
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#E2DDD1] text-[12.5px] font-semibold text-[#0F1E36] cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={newApproved}
+                  onChange={(e) => setNewApproved(e.target.checked)}
+                  className="rounded border-[#CBD5E1]"
+                />
+                <span>Approve for Employee section</span>
               </label>
-              <input
-                type="text"
-                value={newNote}
-                onChange={(e) => setNewNote(e.target.value)}
-                placeholder="Brief cultural or company note shown on the holiday card..."
-                className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E2DDD1] text-[13px] text-[#0F1E36] focus:outline-none focus:border-[#C49E48]"
-              />
             </div>
           </motion.form>
         )}
@@ -1109,6 +1147,35 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
               </button>
             ))}
           </div>
+
+          {!readOnly && onToggleApproveHoliday && (
+            <div
+              role="group"
+              aria-label="Filter by employee approval status"
+              className="inline-flex items-center bg-white border border-[#E2DDD1] rounded-xl p-1 gap-0.5"
+            >
+              {(
+                [
+                  { id: 'all', label: `All (${sortedHolidays.length})` },
+                  { id: 'approved', label: `Approved (${approvalCounts.approved})` },
+                  { id: 'pending', label: `Pending (${approvalCounts.pending})` },
+                ] as const
+              ).map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setApprovalFilter(st.id)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[12px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums ${
+                    approvalFilter === st.id
+                      ? 'bg-[#0E7C5B] text-white'
+                      : 'text-[#556378] hover:text-[#081C3E]'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Search Input */}
@@ -1240,18 +1307,20 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
                         >
                           {visuals.renderEmblem('w-4.5 h-4.5')}
                         </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onRemoveHoliday(holiday.date);
-                          }}
-                          title={`Remove ${holiday.name}`}
-                          aria-label={`Remove ${holiday.name}`}
-                          className="w-9 h-9 rounded-xl bg-[#061A3A]/70 backdrop-blur-md border border-white/15 text-white/75 hover:text-[#FCA5A5] hover:bg-[#7F1D1D]/85 flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {!readOnly && onRemoveHoliday && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRemoveHoliday(holiday.date);
+                            }}
+                            title={`Remove ${holiday.name}`}
+                            aria-label={`Remove ${holiday.name}`}
+                            className="w-9 h-9 rounded-xl bg-[#061A3A]/70 backdrop-blur-md border border-white/15 text-white/75 hover:text-[#FCA5A5] hover:bg-[#7F1D1D]/85 flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -1281,16 +1350,43 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-[#F1EDE4] flex items-center justify-between gap-2 text-[12px]">
-                      <span className="text-[#64748B] font-medium tabular-nums inline-flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-[#C49E48]" />
-                        {parts.monthFull} {parts.day}, {parts.year}
-                        {delta > 0 && delta <= 60 ? ` · ${delta}d` : ''}
+                      <span className="text-[#64748B] font-medium tabular-nums inline-flex items-center gap-1.5 min-w-0 truncate">
+                        <Clock className="w-3.5 h-3.5 text-[#C49E48] shrink-0" />
+                        <span className="truncate">
+                          {parts.monthFull} {parts.day}, {parts.year}
+                          {delta > 0 && delta <= 60 ? ` · ${delta}d` : ''}
+                        </span>
                       </span>
 
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#081C3E] group-hover:text-[#B38628] transition-colors">
-                        Spotlight
-                        <ChevronRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {!readOnly && onToggleApproveHoliday && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleApproveHoliday(holiday.date);
+                            }}
+                            title={
+                              holiday.approved !== false
+                                ? 'Approved for Employee section (click to hide)'
+                                : 'Approve so everyone can see in Employee section'
+                            }
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                              holiday.approved !== false
+                                ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#0E7C5B] hover:bg-[#D1FAE5]'
+                                : 'bg-[#FFFBEB] border-[#FCD34D] text-[#9A6B16] hover:bg-[#FEF3C7]'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>{holiday.approved !== false ? 'Approved' : 'Approve'}</span>
+                          </button>
+                        )}
+
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#081C3E] group-hover:text-[#B38628] transition-colors">
+                          Spotlight
+                          <ChevronRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </motion.article>
@@ -1452,17 +1548,40 @@ export const PublicHolidaysShowcase: React.FC<PublicHolidaysShowcaseProps> = ({
                         </button>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onRemoveHoliday(spotlightHoliday.date);
-                          setSpotlightDate(null);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E5D3D3] hover:bg-[#FEF2F2] text-[#B91C1C] text-[12.5px] font-semibold transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Remove holiday
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!readOnly && onToggleApproveHoliday && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleApproveHoliday(spotlightHoliday.date)}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-[12.5px] font-semibold transition-colors cursor-pointer ${
+                              spotlightHoliday.approved !== false
+                                ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#0E7C5B] hover:bg-[#D1FAE5]'
+                                : 'bg-[#081C3E] border-[#081C3E] text-white hover:bg-[#0F2A56]'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>
+                              {spotlightHoliday.approved !== false
+                                ? 'Approved for Employees'
+                                : 'Approve for Employees'}
+                            </span>
+                          </button>
+                        )}
+
+                        {!readOnly && onRemoveHoliday && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onRemoveHoliday(spotlightHoliday.date);
+                              setSpotlightDate(null);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E5D3D3] hover:bg-[#FEF2F2] text-[#B91C1C] text-[12.5px] font-semibold transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Remove holiday
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </motion.div>

@@ -8,13 +8,13 @@ import {
   ChevronRight,
   FileText,
   Sparkles,
-  Timer,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AttendanceRecord,
   Employee,
+  EmployeeBranch,
   LeaveRequest,
   PublicHoliday,
 } from '../types/leave';
@@ -27,7 +27,6 @@ import {
   getDatesInRange,
   getLiveTodayIso,
   getMonthDates,
-  getWeekdayFull,
   getWeekdayShort,
   parseFlexibleTimeInput,
 } from '../utils/attendanceHelpers';
@@ -171,6 +170,7 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
   const [toDate, setToDate] = useState<string>(liveTodayIso);
 
   // Register Book workflow states
+  const [selectedBranch, setSelectedBranch] = useState<'all' | EmployeeBranch>('all');
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState<string>('all');
   const [registerFilter, setRegisterFilter] = useState<RegisterRowFilter>('all');
   const defaultOutTime = '16:15';
@@ -219,15 +219,29 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
     return set;
   }, [requests]);
 
+  const branchEmployees = useMemo(() => {
+    if (selectedBranch === 'all') return employees;
+    return employees.filter((e) => (e.branch || 'Mohakhali Branch') === selectedBranch);
+  }, [employees, selectedBranch]);
+
+  useEffect(() => {
+    if (
+      selectedEmployeeFilter !== 'all' &&
+      !branchEmployees.some((e) => e.id === selectedEmployeeFilter)
+    ) {
+      setSelectedEmployeeFilter('all');
+    }
+  }, [branchEmployees, selectedEmployeeFilter]);
+
   const focusedSingleEmployee = useMemo(
     () =>
       selectedEmployeeFilter !== 'all'
-        ? employees.find((e) => e.id === selectedEmployeeFilter) || null
+        ? branchEmployees.find((e) => e.id === selectedEmployeeFilter) || null
         : null,
-    [employees, selectedEmployeeFilter]
+    [branchEmployees, selectedEmployeeFilter]
   );
 
-  // Build Register Book rows based on activeDates + selected employee
+  // Build Register Book rows based on activeDates + selected branch + selected employee
   interface RegisterRow {
     key: string;
     employee: Employee;
@@ -256,7 +270,7 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
     } else {
       const orderedDates = isSingleDayMode ? activeDates : [...activeDates].reverse();
       for (const iso of orderedDates) {
-        for (const emp of employees) {
+        for (const emp of branchEmployees) {
           const key = `${emp.id}_${iso}`;
           list.push({
             key,
@@ -273,7 +287,7 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
     return list;
   }, [
     focusedSingleEmployee,
-    employees,
+    branchEmployees,
     activeDates,
     isSingleDayMode,
     recordMap,
@@ -291,7 +305,7 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
     return allRegisterRows.filter((row) => {
       if (!row.record?.inTime) return false;
       const st = classifyInTime(row.record.inTime);
-      return st === 'late' || st === 'within_15';
+      return st === 'late';
     });
   }, [allRegisterRows, registerFilter]);
 
@@ -344,9 +358,11 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
       latePct: present > 0 ? Math.round((late / present) * 100) : 0,
       scopeNote: focusedSingleEmployee
         ? focusedSingleEmployee.name
-        : `${employees.length} staff`,
+        : selectedBranch !== 'all'
+        ? `${branchEmployees.length} staff · ${selectedBranch}`
+        : `${branchEmployees.length} staff`,
     };
-  }, [registerScopeStats, focusedSingleEmployee, employees.length]);
+  }, [registerScopeStats, focusedSingleEmployee, selectedBranch, branchEmployees.length]);
 
   const modalEmployee = useMemo(
     () =>
@@ -412,31 +428,18 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* 4-CARD PUNCTUALITY KPI STRIP */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 3-CARD PUNCTUALITY KPI STRIP */}
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-[#FAF8F2] border border-[#EAE5D9] rounded-2xl px-5 py-4">
           <div className="flex items-center justify-between text-[12.5px] font-medium text-[#475569]">
-            <span>On Time (Before 8:00)</span>
+            <span>On Time (Up to 8:15 AM)</span>
             <CheckCircle2 className="w-4 h-4 text-[#0E7C5B]" />
           </div>
           <div className="font-display font-bold text-[30px] text-[#0E7C5B] tabular-nums mt-2 leading-none">
             {kpiTotals.onTime}
           </div>
           <div className="text-[12px] text-[#64748B] mt-2 tabular-nums">
-            {kpiTotals.onTimePct}% before 8:00 AM
-          </div>
-        </div>
-
-        <div className="bg-[#FAF8F2] border border-[#EAE5D9] rounded-2xl px-5 py-4">
-          <div className="flex items-center justify-between text-[12.5px] font-medium text-[#475569]">
-            <span>Just Time (8:00–8:15)</span>
-            <Timer className="w-4 h-4 text-[#9A6B16]" />
-          </div>
-          <div className="font-display font-bold text-[30px] text-[#9A6B16] tabular-nums mt-2 leading-none">
-            {kpiTotals.within15}
-          </div>
-          <div className="text-[12px] text-[#64748B] mt-2 tabular-nums">
-            {kpiTotals.within15Pct}% just-time arrivals
+            {kpiTotals.onTimePct}% on time (≤8:15 AM)
           </div>
         </div>
 
@@ -561,53 +564,38 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
               >
                 This Month
               </button>
+            </div>
 
-              {/* Employee Name Dropdown (All first, then all employee names) */}
+            {/* Right slot: Employee Name Dropdown (replaces Showing 2 Dec text) */}
+            <div className="flex flex-wrap items-center gap-2">
+              {isSingleDayMode && holidayMap.has(fromDate) && (
+                <span className="text-[11.5px] text-[#9A7422] font-semibold">
+                  Holiday: {holidayMap.get(fromDate)}
+                </span>
+              )}
+              {isSingleDayMode && isSundayIso(fromDate) && (
+                <span className="text-[11.5px] text-[#64748B] font-semibold">
+                  Sunday Off
+                </span>
+              )}
               <select
                 value={selectedEmployeeFilter}
                 onChange={(e) => setSelectedEmployeeFilter(e.target.value)}
                 aria-label="Filter by employee name"
-                className="px-3 py-1.5 rounded-xl bg-[#FAF8F2] border border-[#E2DDD1] hover:border-[#C49E48] text-[12px] font-semibold text-[#0F1E36] focus:outline-none focus:border-[#C49635] max-w-[200px]"
+                className="px-3 py-1.5 rounded-lg recessed-3d-field text-[12px] font-semibold text-[#0F1E36] focus:outline-none focus:border-[#C49635] max-w-[220px] cursor-pointer"
               >
                 <option value="all">All</option>
-                {employees.map((emp) => (
+                {branchEmployees.map((emp) => (
                   <option key={emp.id} value={emp.id}>
                     {emp.name}
                   </option>
                 ))}
               </select>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[#64748B] tabular-nums">
-              {isSingleDayMode && holidayMap.has(fromDate) && (
-                <span className="px-2 py-0.5 rounded-full bg-[#FBF0CE] text-[#9A7422] font-semibold">
-                  Holiday: {holidayMap.get(fromDate)}
-                </span>
-              )}
-              {isSingleDayMode && isSundayIso(fromDate) && (
-                <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#64748B] font-semibold">
-                  Sunday Off
-                </span>
-              )}
-              {isSingleDayMode ? (
-                <span>
-                  Showing <strong className="text-[#071A3C]">{formatShortDate(fromDate)}</strong> (
-                  {getWeekdayFull(fromDate)})
-                </span>
-              ) : (
-                <span>
-                  Range:{' '}
-                  <strong className="text-[#071A3C]">
-                    {formatShortDate(fromDate)} – {formatShortDate(toDate)}
-                  </strong>{' '}
-                  ({activeDates.length} days)
-                </span>
-              )}
-            </div>
           </div>
 
-          {/* Live Progress Filter */}
-          <div className="pt-3 border-t border-[#F1EDE4] flex flex-wrap items-center justify-between gap-2 text-[12px]">
+          {/* Live Progress Filter + Branch Selector */}
+          <div className="pt-3 border-t border-[#F1EDE4] flex flex-wrap items-center justify-between gap-2.5 text-[12px]">
             <div className="inline-flex items-center bg-[#FAF8F2] border border-[#E2DDD1] rounded-xl p-0.5 gap-0.5">
               <button
                 type="button"
@@ -640,16 +628,50 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
                     : 'text-[#556378] hover:text-[#081C3E]'
                 }`}
               >
-                Just Time / Late ({registerScopeStats.within15 + registerScopeStats.late})
+                Late ({registerScopeStats.late})
               </button>
             </div>
 
-            <span className="text-[#475569] tabular-nums">
-              Logged: <strong className="text-[#071A3C]">{registerScopeStats.logged}</strong> ·{' '}
-              <span className="text-[#0E7C5B] font-semibold">{registerScopeStats.onTime} On Time</span> ·{' '}
-              <span className="text-[#9A6B16] font-semibold">{registerScopeStats.within15} Just Time</span> ·{' '}
-              <span className="text-[#B91C1C] font-semibold">{registerScopeStats.late} Late</span>
-            </span>
+            {/* Right slot: Mohakhali Branch / Banani Branch Switcher */}
+            <div
+              role="group"
+              aria-label="Filter by branch"
+              className="inline-flex items-center recessed-3d-tray-white rounded-lg p-0.5 gap-0.5"
+            >
+              {(
+                [
+                  { id: 'all', label: 'All Branches' },
+                  { id: 'Mohakhali Branch', label: 'Mohakhali Branch' },
+                  { id: 'Banani Branch', label: 'Banani Branch' },
+                ] as const
+              ).map((branchOpt) => {
+                const isActive = selectedBranch === branchOpt.id;
+                return (
+                  <button
+                    key={branchOpt.id}
+                    type="button"
+                    onClick={() => setSelectedBranch(branchOpt.id)}
+                    className={`relative px-2.5 py-1 rounded-md text-[11.5px] font-semibold cursor-pointer whitespace-nowrap transition-colors duration-200 ${
+                      isActive ? 'text-white' : 'text-[#4F5D73] hover:text-[#081C3E]'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="hr-branch-pill"
+                        animate={{ scaleX: [1.14, 0.97, 1], scaleY: [0.92, 1.02, 1] }}
+                        transition={{
+                          layout: { type: 'spring', stiffness: 170, damping: 16, mass: 1.15 },
+                          duration: 0.42,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                        className="absolute inset-0 rounded-md raised-3d-pill"
+                      />
+                    )}
+                    <span className="relative z-10">{branchOpt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -694,8 +716,6 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
                     const badge = inTime
                       ? status === 'on_time'
                         ? { label: 'On Time', cls: 'bg-[#E5F5EE] text-[#0E7C5B]' }
-                        : status === 'within_15'
-                        ? { label: 'Just Time', cls: 'bg-[#F6EFE0] text-[#9A6B16]' }
                         : { label: 'Late', cls: 'bg-[#FEE2E2] text-[#B91C1C]' }
                       : onLeave
                       ? { label: 'Approved Leave', cls: 'bg-[#EBF0FA] text-[#1D4ED8]' }
@@ -922,7 +942,7 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
                   </div>
 
                   {/* Summary Strip inside Modal */}
-                  <div className="px-6 py-3.5 bg-[#FAF8F2] border-b border-[#EAE5DA] grid grid-cols-2 sm:grid-cols-5 gap-3 shrink-0">
+                  <div className="px-6 py-3.5 bg-[#FAF8F2] border-b border-[#EAE5DA] grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
                     <div>
                       <div className="text-[11px] text-[#64748B]">Present</div>
                       <div className="font-display font-bold text-[19px] text-[#071A3C] tabular-nums">
@@ -930,15 +950,9 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-[#64748B]">On Time (&lt;8:00)</div>
+                      <div className="text-[11px] text-[#64748B]">On Time (≤8:15 AM)</div>
                       <div className="font-display font-bold text-[19px] text-[#0E7C5B] tabular-nums">
                         {summary.onTimeDays}d
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-[#64748B]">Just Time (8:00–8:15)</div>
-                      <div className="font-display font-bold text-[19px] text-[#9A6B16] tabular-nums">
-                        {summary.within15Days}d
                       </div>
                     </div>
                     <div>
@@ -986,9 +1000,6 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
                               if (st === 'on_time') {
                                 statusLabel = 'On Time';
                                 badgeCls = 'bg-[#E5F5EE] text-[#0E7C5B]';
-                              } else if (st === 'within_15') {
-                                statusLabel = 'Just Time';
-                                badgeCls = 'bg-[#F6EFE0] text-[#9A6B16]';
                               } else {
                                 statusLabel = 'Late';
                                 badgeCls = 'bg-[#FEE2E2] text-[#B91C1C]';

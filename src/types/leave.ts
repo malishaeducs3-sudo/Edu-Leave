@@ -2,6 +2,10 @@ export type UserRole = 'employee' | 'team_lead' | 'hr';
 
 export type NavTab = 'primary' | 'calendar';
 
+export type EmployeeSection = 'dashboard' | 'portfolio' | 'leave' | 'attendance' | 'holiday';
+
+export type EmployeeBranch = 'Mohakhali Branch' | 'Banani Branch';
+
 export type LeaveType = 'earn' | 'sick' | 'half' | 'others';
 
 export type RequestStatus = 'pending_lead' | 'with_hr' | 'approved' | 'declined';
@@ -13,15 +17,104 @@ export interface LeaveQuota {
   others: number;
 }
 
+export type EmploymentStatus = 'Active' | 'Probation';
+export type EmploymentType = 'Full-time' | 'Part-time' | 'Contract';
+export type DocumentStatus = 'Verified' | 'Pending' | 'Missing';
+
+export interface EmployeeDocumentItem {
+  id: string;
+  title: string;
+  category: string;
+  status: DocumentStatus;
+  uploadedAt?: string;
+  fileName?: string;
+  fileDataUrl?: string;
+}
+
+export interface EmployeeAssetItem {
+  id: string;
+  itemName: string;
+  assetCode: string;
+  handoverDate: string;
+  condition: 'Excellent' | 'Good' | 'Fair' | 'Returned';
+}
+
+export interface EmployeeExperienceItem {
+  id: string;
+  role: string;
+  company: string;
+  duration: string;
+}
+
+export interface EmployeeProfileData {
+  employmentStatus: EmploymentStatus;
+  employmentType: EmploymentType;
+  joiningDate: string;
+  probationEndDate: string;
+  workShift: string;
+  officeLocation: string;
+  photoDataUrl?: string;
+  dateOfBirth: string;
+  gender: 'Male' | 'Female' | 'Other';
+  maritalStatus: 'Single' | 'Married' | 'Other';
+  nidOrPassport: string;
+  presentAddress: string;
+  permanentAddress: string;
+  officialEmail: string;
+  personalEmail: string;
+  personalPhone: string;
+  systemUserId: string;
+  emergencyContactName: string;
+  emergencyContactRelation: string;
+  emergencyContactPhone: string;
+  grossSalary: number;
+  basicSalary: number;
+  houseAllowance: number;
+  medicalAllowance: number;
+  conveyanceAllowance: number;
+  bonusEligible: boolean;
+  overtimeEligible: boolean;
+  bankName: string;
+  accountNumber: string;
+  branchRouting: string;
+  mfsProvider: string;
+  mfsNumber: string;
+  tinNumber: string;
+  pfStatus: string;
+  insurancePolicyNo: string;
+  highestQualification: string;
+  institution: string;
+  passingYear: string;
+  experiences: EmployeeExperienceItem[];
+  documents: EmployeeDocumentItem[];
+  assets: EmployeeAssetItem[];
+}
+
 export interface Employee {
   id: string; // e.g. EMP-001
   name: string;
   initials: string;
   department: string;
   title: string;
+  branch?: EmployeeBranch;
   isTeamLead?: boolean;
   teamLeadName: string;
   quotas: LeaveQuota;
+  profile?: EmployeeProfileData;
+}
+
+export type NoticeCategory = 'General' | 'Attendance' | 'Leave Policy' | 'Holiday';
+
+export interface NoticeItem {
+  id: string;
+  title: string;
+  summary: string;
+  body: string;
+  date: string; // YYYY-MM-DD
+  category: NoticeCategory;
+  branch: 'All Branches' | EmployeeBranch;
+  important?: boolean;
+  published?: boolean;
 }
 
 export interface LeaveRequest {
@@ -57,6 +150,7 @@ export interface PublicHoliday {
   name: string;
   category?: HolidayCategory;
   note?: string;
+  approved?: boolean;
 }
 
 export interface LeaveTypeMeta {

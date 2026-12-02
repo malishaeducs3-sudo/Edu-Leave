@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Bell,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
@@ -13,6 +14,8 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChangePasswordModal } from './ChangePasswordModal';
+import { EmployeeDigitalProfile } from './EmployeeDigitalProfile';
+import { EmployeeNoticeSection } from './EmployeeWorkspaceSections';
 import { TeamCalendarView } from './TeamCalendarView';
 import {
   EmployeePortfolioSection,
@@ -26,6 +29,7 @@ import {
   LeaveRequest,
   LeaveRule,
   NavTab,
+  NoticeItem,
   PublicHoliday,
   RequestStatus,
 } from '../types/leave';
@@ -61,13 +65,20 @@ interface HrViewProps {
   onSavePortfolioNote: (employeeId: string, note: string) => void;
   onAddHoliday: (holiday: PublicHoliday) => void;
   onRemoveHoliday: (date: string) => void;
+  onToggleApproveHoliday: (date: string) => void;
   attendanceRecords: AttendanceRecord[];
   onUpsertAttendance: (record: AttendanceRecord) => void;
   onBulkUpsertAttendance: (records: AttendanceRecord[]) => void;
   onDeleteAttendance: (employeeId: string, date: string) => void;
+  notices: NoticeItem[];
+  readNoticeIds: string[];
+  onToggleNoticeRead: (noticeId: string) => void;
+  onTogglePublishNotice: (noticeId: string) => void;
+  onSaveNotice: (notice: NoticeItem) => void;
+  onDeleteNotice: (noticeId: string) => void;
 }
 
-type HrSectionBox = 'approvals' | 'calendar' | 'portfolio' | 'holidays' | 'attendance';
+type HrSectionBox = 'approvals' | 'calendar' | 'portfolio' | 'holidays' | 'attendance' | 'notice';
 
 export const HrView: React.FC<HrViewProps> = ({
   employees,
@@ -83,14 +94,22 @@ export const HrView: React.FC<HrViewProps> = ({
   onHrDecision,
   onDeleteRequest,
   onAddEmployee,
+  onUpdateEmployee,
   onDeleteEmployee,
   onSavePortfolioNote,
   onAddHoliday,
   onRemoveHoliday,
+  onToggleApproveHoliday,
   attendanceRecords,
   onUpsertAttendance,
   onBulkUpsertAttendance,
   onDeleteAttendance,
+  notices,
+  readNoticeIds,
+  onToggleNoticeRead,
+  onTogglePublishNotice,
+  onSaveNotice,
+  onDeleteNotice,
 }) => {
   const [activeBox, setActiveBox] = useState<HrSectionBox>('approvals');
 
@@ -103,6 +122,12 @@ export const HrView: React.FC<HrViewProps> = ({
   // Shared Portfolio Modal & Password Modal state
   const [portfolioModalEmpId, setPortfolioModalEmpId] = useState<string | null>(null);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [selectedProfileEmpId, setSelectedProfileEmpId] = useState<string>(
+    () => employees[0]?.id || 'EMP-001'
+  );
+
+  const activeProfileEmp =
+    employees.find((e) => e.id === selectedProfileEmpId) || employees[0];
 
   useEffect(() => {
     if (activeTab === 'calendar') {
@@ -156,6 +181,7 @@ export const HrView: React.FC<HrViewProps> = ({
   const waitingHrCount = requests.filter((r) => r.status === 'with_hr').length;
   const approvedCount = requests.filter((r) => r.status === 'approved').length;
   const pendingLeadCount = requests.filter((r) => r.status === 'pending_lead').length;
+  const publishedNoticesCount = notices.filter((n) => Boolean(n.published)).length;
 
   const sectionBoxes = [
     {
@@ -192,6 +218,13 @@ export const HrView: React.FC<HrViewProps> = ({
       description: 'Register Book, logs & 1-click PDF',
       badge: `${employees.length} tracked`,
       icon: Clock,
+    },
+    {
+      id: 'notice' as const,
+      title: 'Notice',
+      description: 'Create, publish & manage circulars',
+      badge: `${publishedNoticesCount} live`,
+      icon: Bell,
     },
   ];
 
@@ -250,10 +283,10 @@ export const HrView: React.FC<HrViewProps> = ({
         </div>
       </section>
 
-      {/* 5 Interactive Heading Boxes */}
+      {/* 6 Interactive Heading Boxes */}
       <section
         aria-label="HR workspace sections"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5"
       >
         {sectionBoxes.map((box) => {
           const Icon = box.icon;
@@ -602,7 +635,7 @@ export const HrView: React.FC<HrViewProps> = ({
           </motion.div>
         )}
 
-        {activeBox === 'portfolio' && (
+        {activeBox === 'portfolio' && activeProfileEmp && (
           <motion.section
             key="hr-box-portfolio"
             initial={{ opacity: 0, y: 8 }}
@@ -611,19 +644,18 @@ export const HrView: React.FC<HrViewProps> = ({
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             className="bg-white border border-[#EAE5DA] rounded-2xl p-6 sm:p-7"
           >
-            <EmployeePortfolioSection
-              isActiveTab={true}
+            <EmployeeDigitalProfile
+              employee={activeProfileEmp}
               employees={employees}
               departments={departments}
               requests={requests}
-              portfolioNotes={portfolioNotes}
-              portfolioModalEmpId={portfolioModalEmpId}
-              onOpenPortfolioModal={setPortfolioModalEmpId}
-              onClosePortfolioModal={() => setPortfolioModalEmpId(null)}
-              onAddEmployee={onAddEmployee}
-              onDeleteEmployee={onDeleteEmployee}
-              onDeleteRequest={onDeleteRequest}
-              onSavePortfolioNote={onSavePortfolioNote}
+              holidays={holidays}
+              records={attendanceRecords}
+              portfolioNote={portfolioNotes[activeProfileEmp.id] || ''}
+              onSelectEmployee={setSelectedProfileEmpId}
+              onSaveNote={onSavePortfolioNote}
+              onUpdateEmployee={onUpdateEmployee}
+              onCreateEmployee={onAddEmployee}
             />
           </motion.section>
         )}
@@ -641,6 +673,7 @@ export const HrView: React.FC<HrViewProps> = ({
               holidays={holidays}
               onAddHoliday={onAddHoliday}
               onRemoveHoliday={onRemoveHoliday}
+              onToggleApproveHoliday={onToggleApproveHoliday}
             />
           </motion.section>
         )}
@@ -663,6 +696,26 @@ export const HrView: React.FC<HrViewProps> = ({
               onUpsertAttendance={onUpsertAttendance}
               onBulkUpsertAttendance={onBulkUpsertAttendance}
               onDeleteAttendance={onDeleteAttendance}
+            />
+          </motion.section>
+        )}
+
+        {activeBox === 'notice' && (
+          <motion.section
+            key="hr-box-notice"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-white border border-[#EAE5DA] rounded-2xl p-6 sm:p-7"
+          >
+            <EmployeeNoticeSection
+              notices={notices}
+              readNoticeIds={readNoticeIds}
+              onToggleNoticeRead={onToggleNoticeRead}
+              onTogglePublishNotice={onTogglePublishNotice}
+              onSaveNotice={onSaveNotice}
+              onDeleteNotice={onDeleteNotice}
             />
           </motion.section>
         )}

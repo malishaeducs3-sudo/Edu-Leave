@@ -3,10 +3,15 @@ import { jsPDF } from 'jspdf';
 import { LEAVE_TYPES_ORDER, LEAVE_TYPE_META } from '../data/seedData';
 import { Employee, LeaveRequest } from '../types/leave';
 import {
+  EmployeeMonthlyAttendanceSummary,
+  formatTime12h,
+} from './attendanceHelpers';
+import {
   calculateEmployeeBalances,
   formatRequestDateRange,
   formatShortDate,
 } from './leaveHelpers';
+import { getHydratedEmployeeProfile } from './employeeProfileDefaults';
 
 const MONTHS_SHORT = [
   'Jan',
@@ -35,7 +40,8 @@ function escapeHtml(str: string): string {
 export async function downloadEmployeePortfolioPdf(
   emp: Employee,
   requests: LeaveRequest[],
-  hrRemark: string
+  hrRemark: string,
+  attendanceSummary?: EmployeeMonthlyAttendanceSummary
 ): Promise<void> {
   const empBalances = calculateEmployeeBalances(emp, requests);
   const empRequests = requests
@@ -205,13 +211,44 @@ export async function downloadEmployeePortfolioPdf(
   container.style.color = '#0F1E36';
   container.style.zIndex = '-1';
 
+  const branchLabel = emp.branch || 'Mohakhali Branch';
+  const profile = getHydratedEmployeeProfile(emp);
+  const verifiedDocs = profile.documents.filter((d) => d.status === 'Verified').length;
+
+  const attendanceBlockHtml = attendanceSummary
+    ? `
+        <div style="margin-bottom:22px;background:#FAF8F2;border:1px solid #EAE4D7;border-radius:12px;padding:14px 16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+            <div style="font-size:13px;font-weight:700;color:#071A3C;">Official Attendance &amp; Punctuality (${escapeHtml(attendanceSummary.month)})</div>
+            <div style="font-size:12px;color:#64748B;font-variant-numeric:tabular-nums;">
+              Office: 8:15 AM – 4:15 PM · Avg In: ${attendanceSummary.avgInTime ? escapeHtml(formatTime12h(attendanceSummary.avgInTime)) : '—'}
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:center;">
+            <div style="background:#FFFFFF;border:1px solid #EAE5DA;border-radius:8px;padding:8px;">
+              <div style="font-size:11px;color:#64748B;">Present Days</div>
+              <div style="font-size:17px;font-weight:700;color:#071A3C;font-variant-numeric:tabular-nums;margin-top:2px;">${attendanceSummary.presentDays}</div>
+            </div>
+            <div style="background:#FFFFFF;border:1px solid #EAE5DA;border-radius:8px;padding:8px;">
+              <div style="font-size:11px;color:#64748B;">On Time (≤8:15 AM)</div>
+              <div style="font-size:17px;font-weight:700;color:#0E7C5B;font-variant-numeric:tabular-nums;margin-top:2px;">${attendanceSummary.onTimeDays}</div>
+            </div>
+            <div style="background:#FFFFFF;border:1px solid #EAE5DA;border-radius:8px;padding:8px;">
+              <div style="font-size:11px;color:#64748B;">Late (8:16+)</div>
+              <div style="font-size:17px;font-weight:700;color:#B91C1C;font-variant-numeric:tabular-nums;margin-top:2px;">${attendanceSummary.lateDays}</div>
+            </div>
+          </div>
+        </div>
+      `
+    : '';
+
   container.innerHTML = `
     <div style="width:880px;background:#FFFFFF;border:1px solid #E2DDD1;border-radius:16px;overflow:hidden;box-sizing:border-box;">
       <!-- Navy Header matching modal -->
       <div style="background:#061A3A;padding:22px 26px;color:#FFFFFF;display:flex;align-items:center;justify-content:space-between;gap:20px;">
         <div>
           <div style="font-size:10.5px;font-weight:700;letter-spacing:0.12em;color:#C8A04B;text-transform:uppercase;">
-            OFFICIAL EMPLOYEE LEAVE PORTFOLIO · YEAR 2026
+            OFFICIAL EMPLOYEE DOSSIER · ${escapeHtml(branchLabel)} · ${escapeHtml(profile.employmentStatus.toUpperCase())} (${escapeHtml(profile.employmentType.toUpperCase())})
           </div>
           <div style="display:flex;align-items:center;gap:12px;margin-top:8px;">
             <div style="width:42px;height:42px;border-radius:9999px;background:rgba(255,255,255,0.15);color:#FFFFFF;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
@@ -237,9 +274,9 @@ export async function downloadEmployeePortfolioPdf(
           </div>
           <div style="width:1px;height:32px;background:rgba(255,255,255,0.18);"></div>
           <div>
-            <div style="font-size:11px;color:#A8B7CE;">Replace Duties</div>
+            <div style="font-size:11px;color:#A8B7CE;">Verified Docs</div>
             <div style="font-family:'Fraunces',Georgia,serif;font-size:24px;font-weight:700;color:#C8A04B;line-height:1.15;margin-top:2px;font-variant-numeric:tabular-nums;">
-              ${replaceCount}
+              ${verifiedDocs}/${profile.documents.length}
             </div>
           </div>
         </div>
@@ -247,6 +284,42 @@ export async function downloadEmployeePortfolioPdf(
 
       <!-- Body matching modal -->
       <div style="padding:24px 26px;background:#FFFFFF;">
+        <!-- Official Employee Dossier Grid -->
+        <div style="margin-bottom:22px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;background:#FAF8F2;border:1px solid #EAE5DA;border-radius:12px;padding:12px 14px;font-size:12px;">
+          <div>
+            <div style="color:#64748B;font-size:10.5px;">Employee ID &amp; User</div>
+            <div style="font-weight:700;color:#0F1E36;margin-top:2px;font-variant-numeric:tabular-nums;">${escapeHtml(emp.id)} · ${escapeHtml(profile.systemUserId)}</div>
+          </div>
+          <div>
+            <div style="color:#64748B;font-size:10.5px;">Joining &amp; Probation</div>
+            <div style="font-weight:700;color:#0F1E36;margin-top:2px;font-variant-numeric:tabular-nums;">${escapeHtml(profile.joiningDate)}</div>
+          </div>
+          <div>
+            <div style="color:#64748B;font-size:10.5px;">Reporting Lead</div>
+            <div style="font-weight:700;color:#0F1E36;margin-top:2px;">${escapeHtml(emp.teamLeadName || 'Team Leader')}</div>
+          </div>
+          <div>
+            <div style="color:#64748B;font-size:10.5px;">Official Email</div>
+            <div style="font-weight:600;color:#0F1E36;margin-top:2px;">${escapeHtml(profile.officialEmail)}</div>
+          </div>
+          <div>
+            <div style="color:#64748B;font-size:10.5px;">Phone &amp; Emergency</div>
+            <div style="font-weight:600;color:#0F1E36;margin-top:2px;font-variant-numeric:tabular-nums;">${escapeHtml(profile.personalPhone)}</div>
+          </div>
+          <div>
+            <div style="color:#64748B;font-size:10.5px;">Highest Education</div>
+            <div style="font-weight:600;color:#0F1E36;margin-top:2px;">${escapeHtml(profile.highestQualification)} (${escapeHtml(profile.institution)})</div>
+          </div>
+          <div>
+            <div style="color:#64748B;font-size:10.5px;">Assigned Assets</div>
+            <div style="font-weight:600;color:#0F1E36;margin-top:2px;">${profile.assets.map((a) => escapeHtml(a.itemName.split(' ')[0])).join(', ')} (${profile.assets.length})</div>
+          </div>
+          <div>
+            <div style="color:#64748B;font-size:10.5px;">Office Branch</div>
+            <div style="font-weight:700;color:#0F1E36;margin-top:2px;">${escapeHtml(branchLabel)}</div>
+          </div>
+        </div>
+        ${attendanceBlockHtml}
         <!-- Annual Leave Entitlement & Summary -->
         <div style="margin-bottom:24px;">
           <div style="font-size:13.5px;font-weight:600;color:#071A3C;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
@@ -294,7 +367,7 @@ export async function downloadEmployeePortfolioPdf(
               Complete Leave Activity Ledger (${empRequests.length})
             </div>
             <div style="font-size:12px;color:#64748B;font-variant-numeric:tabular-nums;">
-              Pending: ${pendingDays}d · Declined: ${declinedCount}
+              Replace: ${replaceCount} · Pending: ${pendingDays}d · Declined: ${declinedCount}
             </div>
           </div>
           <div style="border:1px solid #EAE5DA;border-radius:12px;overflow:hidden;">

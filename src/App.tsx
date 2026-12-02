@@ -3,11 +3,13 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   AttendanceRecord,
   Employee,
+  EmployeeSection,
   LeaveQuota,
   LeaveRequest,
   LeaveRule,
   LeaveType,
   NavTab,
+  NoticeItem,
   PublicHoliday,
   UserRole,
 } from './types/leave';
@@ -16,12 +18,20 @@ import {
   INITIAL_DEPARTMENTS,
   INITIAL_EMPLOYEES,
   INITIAL_LEAVE_RULES,
+  INITIAL_NOTICES,
   INITIAL_PUBLIC_HOLIDAYS,
   INITIAL_REQUESTS,
   TEAM_LEAD_PIN,
 } from './data/seedData';
 import { Header } from './components/Header';
 import { EmployeeOverview } from './components/EmployeeOverview';
+import { EmployeeSidebar } from './components/EmployeeSidebar';
+import {
+  EmployeeAttendanceSection,
+  EmployeeDashboardSection,
+} from './components/EmployeeWorkspaceSections';
+import { EmployeePortfolioSection } from './components/SharedManagementSections';
+import { PublicHolidaysShowcase } from './components/PublicHolidaysShowcase';
 import { PinGate } from './components/PinGate';
 import { TeamLeadView } from './components/TeamLeadView';
 import { HrView } from './components/HrView';
@@ -37,6 +47,8 @@ interface PersistedState {
   leaveRules: LeaveRule[];
   portfolioNotes: Record<string, string>;
   attendanceRecords?: AttendanceRecord[];
+  notices?: NoticeItem[];
+  readNoticeIds?: string[];
   activeEmployeeId: string;
   teamLeadPin?: string;
   hrPin?: string;
@@ -91,8 +103,25 @@ function loadPersistedState(): PersistedState {
           localStorage.setItem(HOLIDAY_SEED_FLAG, '1');
         }
 
+        const BRANCH_SYNC_FLAG = 'edu_leave_branch_sync_v2';
+        const needsBranchSync = !localStorage.getItem(BRANCH_SYNC_FLAG);
+        const seedBranchById = new Map(INITIAL_EMPLOYEES.map((e) => [e.id, e.branch]));
+        const hydratedEmps = emps.map((emp) => {
+          const syncedBranch = seedBranchById.get(emp.id);
+          return {
+            ...emp,
+            branch:
+              needsBranchSync && syncedBranch
+                ? syncedBranch
+                : emp.branch || syncedBranch || 'Mohakhali Branch',
+          };
+        });
+        if (needsBranchSync) {
+          localStorage.setItem(BRANCH_SYNC_FLAG, '1');
+        }
+
         return {
-          employees: emps,
+          employees: hydratedEmps,
           departments:
             Array.isArray(parsed.departments) && parsed.departments.length > 0
               ? parsed.departments
@@ -116,6 +145,17 @@ function loadPersistedState(): PersistedState {
           attendanceRecords: Array.isArray(parsed.attendanceRecords)
             ? parsed.attendanceRecords
             : [],
+          notices:
+            Array.isArray(parsed.notices) && parsed.notices.length > 0
+              ? parsed.notices.map((n) => ({
+                  ...n,
+                  published:
+                    typeof n.published === 'boolean'
+                      ? n.published
+                      : n.id === 'notice-1' || n.id === 'notice-2',
+                }))
+              : INITIAL_NOTICES,
+          readNoticeIds: Array.isArray(parsed.readNoticeIds) ? parsed.readNoticeIds : [],
           activeEmployeeId: parsed.activeEmployeeId || 'EMP-001',
           teamLeadPin:
             typeof parsed.teamLeadPin === 'string' &&
@@ -143,6 +183,8 @@ function loadPersistedState(): PersistedState {
     leaveRules: INITIAL_LEAVE_RULES,
     portfolioNotes: {},
     attendanceRecords: [],
+    notices: INITIAL_NOTICES,
+    readNoticeIds: [],
     activeEmployeeId: 'EMP-001',
     teamLeadPin: TEAM_LEAD_PIN,
     hrPin: HR_PIN,
@@ -224,12 +266,16 @@ export default function App() {
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>(
     initial.attendanceRecords || []
   );
+  const [notices, setNotices] = useState<NoticeItem[]>(initial.notices || INITIAL_NOTICES);
+  const [readNoticeIds, setReadNoticeIds] = useState<string[]>(initial.readNoticeIds || []);
   const [activeEmployeeId, setActiveEmployeeId] = useState<string>(initial.activeEmployeeId);
   const [teamLeadPin, setTeamLeadPin] = useState<string>(initial.teamLeadPin || TEAM_LEAD_PIN);
   const [hrPin, setHrPin] = useState<string>(initial.hrPin || HR_PIN);
 
   const [role, setRole] = useState<UserRole>(initialEntry.role);
   const [activeTab, setActiveTab] = useState<NavTab>('primary');
+  const [employeeSection, setEmployeeSection] = useState<EmployeeSection>('dashboard');
+  const [empPortfolioModalId, setEmpPortfolioModalId] = useState<string | null>(null);
   const [teamLeadUnlocked, setTeamLeadUnlocked] = useState(initialEntry.teamLeadUnlocked);
   const [hrUnlocked, setHrUnlocked] = useState(initialEntry.hrUnlocked);
 
@@ -243,6 +289,8 @@ export default function App() {
         leaveRules,
         portfolioNotes,
         attendanceRecords,
+        notices,
+        readNoticeIds,
         activeEmployeeId,
         teamLeadPin,
         hrPin,
@@ -259,6 +307,8 @@ export default function App() {
     leaveRules,
     portfolioNotes,
     attendanceRecords,
+    notices,
+    readNoticeIds,
     activeEmployeeId,
     teamLeadPin,
     hrPin,
@@ -391,12 +441,14 @@ export default function App() {
     setDepartments((prev) => prev.filter((d) => d !== deptName));
   };
 
-  const handleAddEmployee = (emp: Omit<Employee, 'initials' | 'teamLeadName'>) => {
+  const handleAddEmployee = (
+    emp: Omit<Employee, 'initials' | 'teamLeadName'> & { teamLeadName?: string }
+  ) => {
     ensureDepartmentExists(emp.department);
     const created: Employee = {
       ...emp,
       initials: makeInitials(emp.name),
-      teamLeadName: 'Team Leader',
+      teamLeadName: emp.teamLeadName || 'Team Leader',
     };
     setEmployees((prev) => {
       const exists = prev.some((e) => e.id === created.id);
@@ -461,6 +513,14 @@ export default function App() {
     setHolidays((prev) => prev.filter((h) => h.date !== date));
   };
 
+  const handleToggleApproveHoliday = (date: string) => {
+    setHolidays((prev) =>
+      prev.map((h) =>
+        h.date === date ? { ...h, approved: h.approved === false } : h
+      )
+    );
+  };
+
   const handleUpsertAttendance = (record: AttendanceRecord) => {
     setAttendanceRecords((prev) => {
       const filtered = prev.filter(
@@ -490,18 +550,137 @@ export default function App() {
     if (nextHrPin.trim()) setHrPin(nextHrPin.trim());
   };
 
-  const renderMainContent = () => {
-    if (role === 'employee') {
+  const handleToggleNoticeRead = (noticeId: string) => {
+    setReadNoticeIds((prev) =>
+      prev.includes(noticeId) ? prev.filter((id) => id !== noticeId) : [...prev, noticeId]
+    );
+  };
+
+  const handleTogglePublishNotice = (noticeId: string) => {
+    setNotices((prev) =>
+      prev.map((n) => (n.id === noticeId ? { ...n, published: !n.published } : n))
+    );
+  };
+
+  const handleSaveNotice = (updated: NoticeItem) => {
+    setNotices((prev) => {
+      const exists = prev.some((n) => n.id === updated.id);
+      if (exists) {
+        return prev.map((n) => (n.id === updated.id ? updated : n));
+      }
+      return [updated, ...prev];
+    });
+  };
+
+  const handleDeleteNotice = (noticeId: string) => {
+    setNotices((prev) => prev.filter((n) => n.id !== noticeId));
+    setReadNoticeIds((prev) => prev.filter((id) => id !== noticeId));
+  };
+
+  const approvedHolidays = holidays.filter((h) => h.approved !== false);
+
+  const activeEmployeePendingCount = requests.filter(
+    (r) =>
+      r.employeeId === activeEmployee.id &&
+      (r.status === 'pending_lead' || r.status === 'with_hr')
+  ).length;
+
+  const renderEmployeeSectionContent = () => {
+    if (employeeSection === 'dashboard') {
       return (
-        <EmployeeOverview
+        <EmployeeDashboardSection
           employee={activeEmployee}
           employees={employees}
           requests={requests}
-          holidays={holidays}
+          holidays={approvedHolidays}
+          notices={notices}
+          readNoticeIds={readNoticeIds}
+          records={attendanceRecords}
           onSelectEmployee={setActiveEmployeeId}
-          onSubmitLeave={handleSubmitLeave}
-          onWithdrawRequest={handleWithdrawRequest}
+          onNavigateSection={setEmployeeSection}
         />
+      );
+    }
+
+    if (employeeSection === 'portfolio') {
+      return (
+        <EmployeePortfolioSection
+          isActiveTab={true}
+          employees={employees}
+          departments={departments}
+          requests={requests}
+          portfolioNotes={portfolioNotes}
+          portfolioModalEmpId={empPortfolioModalId}
+          onOpenPortfolioModal={setEmpPortfolioModalId}
+          onClosePortfolioModal={() => setEmpPortfolioModalId(null)}
+          onAddEmployee={handleAddEmployee}
+          onDeleteEmployee={handleDeleteEmployee}
+          onDeleteRequest={handleDeleteRequest}
+          onSavePortfolioNote={handleSavePortfolioNote}
+        />
+      );
+    }
+
+    if (employeeSection === 'attendance') {
+      return (
+        <EmployeeAttendanceSection
+          employee={activeEmployee}
+          employees={employees}
+          requests={requests}
+          holidays={approvedHolidays}
+          records={attendanceRecords}
+          onSelectEmployee={setActiveEmployeeId}
+        />
+      );
+    }
+
+    if (employeeSection === 'holiday') {
+      return <PublicHolidaysShowcase holidays={approvedHolidays} readOnly />;
+    }
+
+    return (
+      <EmployeeOverview
+        employee={activeEmployee}
+        employees={employees}
+        requests={requests}
+        holidays={approvedHolidays}
+        onSelectEmployee={setActiveEmployeeId}
+        onSubmitLeave={handleSubmitLeave}
+        onWithdrawRequest={handleWithdrawRequest}
+      />
+    );
+  };
+
+  const renderMainContent = () => {
+    if (role === 'employee') {
+      return (
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-0 items-start">
+          <EmployeeSidebar
+            activeSection={employeeSection}
+            onSelectSection={setEmployeeSection}
+            pendingLeaveCount={activeEmployeePendingCount}
+          />
+          <div className="flex-1 min-w-0 w-full bg-white border border-[#CFD5DF] rounded-xl p-5 sm:p-6 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] overflow-hidden">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={employeeSection}
+                initial={{ opacity: 0, x: -72 }}
+                animate={{
+                  opacity: 1,
+                  x: 0,
+                  transition: { duration: 0.68, ease: [0.22, 1, 0.36, 1] },
+                }}
+                exit={{
+                  opacity: 0,
+                  x: 42,
+                  transition: { duration: 0.24, ease: [0.4, 0, 0.6, 1] },
+                }}
+              >
+                {renderEmployeeSectionContent()}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </div>
       );
     }
 
@@ -577,10 +756,13 @@ export default function App() {
           onLeadDecision={handleLeadDecision}
           onDeleteRequest={handleDeleteRequest}
           onAddEmployee={handleAddEmployee}
+          onUpdateEmployee={handleUpdateEmployee}
           onDeleteEmployee={handleDeleteEmployee}
           onSavePortfolioNote={handleSavePortfolioNote}
           onAddHoliday={handleAddHoliday}
           onRemoveHoliday={handleRemoveHoliday}
+          onToggleApproveHoliday={handleToggleApproveHoliday}
+          attendanceRecords={attendanceRecords}
         />
       );
     }
@@ -621,10 +803,17 @@ export default function App() {
         onSavePortfolioNote={handleSavePortfolioNote}
         onAddHoliday={handleAddHoliday}
         onRemoveHoliday={handleRemoveHoliday}
+        onToggleApproveHoliday={handleToggleApproveHoliday}
         attendanceRecords={attendanceRecords}
         onUpsertAttendance={handleUpsertAttendance}
         onBulkUpsertAttendance={handleBulkUpsertAttendance}
         onDeleteAttendance={handleDeleteAttendance}
+        notices={notices}
+        readNoticeIds={readNoticeIds}
+        onToggleNoticeRead={handleToggleNoticeRead}
+        onTogglePublishNotice={handleTogglePublishNotice}
+        onSaveNotice={handleSaveNotice}
+        onDeleteNotice={handleDeleteNotice}
       />
     );
   };
@@ -638,16 +827,28 @@ export default function App() {
           role={role}
           onRoleChange={handleRoleChange}
           onTabChange={handleTabChange}
+          onLogoClick={() => {
+            if (role === 'employee') {
+              setEmployeeSection('dashboard');
+            }
+          }}
         />
 
-        <main className="max-w-[1160px] mx-auto px-4 sm:px-6 py-7 sm:py-8">
+        <main className="max-w-[1640px] mx-auto px-4 sm:px-6 py-7 sm:py-8 overflow-x-hidden">
           <AnimatePresence mode="wait">
             <motion.div
               key={viewKey}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0, x: -64 }}
+              animate={{
+                opacity: 1,
+                x: 0,
+                transition: { duration: 0.62, ease: [0.22, 1, 0.36, 1] },
+              }}
+              exit={{
+                opacity: 0,
+                x: 36,
+                transition: { duration: 0.22, ease: [0.4, 0, 0.6, 1] },
+              }}
             >
               {renderMainContent()}
             </motion.div>

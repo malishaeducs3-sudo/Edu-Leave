@@ -117,7 +117,6 @@ export async function downloadMonthlyAttendanceSummaryPdf(params: {
             </td>
             <td style="padding:9px 10px;text-align:right;font-size:12.5px;font-weight:600;color:#0F1E36;font-variant-numeric:tabular-nums;">${s.presentDays}</td>
             <td style="padding:9px 10px;text-align:right;font-size:12.5px;font-weight:700;color:#0E7C5B;font-variant-numeric:tabular-nums;">${s.onTimeDays}</td>
-            <td style="padding:9px 10px;text-align:right;font-size:12.5px;font-weight:700;color:#9A6B16;font-variant-numeric:tabular-nums;">${s.within15Days}</td>
             <td style="padding:9px 10px;text-align:right;font-size:12.5px;font-weight:700;color:#B91C1C;font-variant-numeric:tabular-nums;">${s.lateDays}</td>
             <td style="padding:9px 10px;text-align:right;font-size:12.5px;color:#475569;font-variant-numeric:tabular-nums;">${s.leaveDays}</td>
             <td style="padding:9px 10px;font-size:11.5px;color:#334155;font-variant-numeric:tabular-nums;white-space:nowrap;">
@@ -156,7 +155,7 @@ export async function downloadMonthlyAttendanceSummaryPdf(params: {
                 Monthly Staff Attendance &amp; Punctuality Ledger
               </div>
               <div style="font-size:12px;color:#A8B7CE;margin-top:4px;">
-                ${departmentLabel ? `Employee: ${escapeHtml(departmentLabel)} · ` : ''}${employees.length} Staff · Office: 8:15 AM–4:15 PM · 8:00–8:15 Just Time · 8:16+ Late
+                ${departmentLabel ? `Employee: ${escapeHtml(departmentLabel)} · ` : ''}${employees.length} Staff · Office: 8:15 AM–4:15 PM · ≤8:15 AM On Time · 8:16+ Late
               </div>
             </div>
             <div style="text-align:right;flex-shrink:0;">
@@ -167,14 +166,10 @@ export async function downloadMonthlyAttendanceSummaryPdf(params: {
             </div>
           </div>
 
-          <div style="padding:18px 26px 8px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+          <div style="padding:18px 26px 8px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
             <div style="background:#FAF8F2;border:1px solid #EAE5D9;border-radius:12px;padding:12px 14px;">
-              <div style="font-size:11px;color:#64748B;font-weight:600;">Before 8:00 AM</div>
+              <div style="font-size:11px;color:#64748B;font-weight:600;">On Time (Up to 8:15 AM)</div>
               <div style="font-family:'Fraunces',Georgia,serif;font-size:22px;font-weight:700;color:#0E7C5B;margin-top:4px;font-variant-numeric:tabular-nums;">${totals.onTime}</div>
-            </div>
-            <div style="background:#FAF8F2;border:1px solid #EAE5D9;border-radius:12px;padding:12px 14px;">
-              <div style="font-size:11px;color:#64748B;font-weight:600;">Just Time (8:00–8:15)</div>
-              <div style="font-family:'Fraunces',Georgia,serif;font-size:22px;font-weight:700;color:#9A6B16;margin-top:4px;font-variant-numeric:tabular-nums;">${totals.within15}</div>
             </div>
             <div style="background:#FAF8F2;border:1px solid #EAE5D9;border-radius:12px;padding:12px 14px;">
               <div style="font-size:11px;color:#64748B;font-weight:600;">Late (8:16 AM+)</div>
@@ -205,8 +200,7 @@ export async function downloadMonthlyAttendanceSummaryPdf(params: {
                 <tr style="background:#FAF8F2;border-bottom:1px solid #EAE5DA;font-size:11.5px;font-weight:600;color:#64748B;">
                   <th style="padding:10px 12px;">Employee</th>
                   <th style="padding:10px 10px;text-align:right;">Present</th>
-                  <th style="padding:10px 10px;text-align:right;">Before 8:00</th>
-                  <th style="padding:10px 10px;text-align:right;">Just Time</th>
+                  <th style="padding:10px 10px;text-align:right;">On Time</th>
                   <th style="padding:10px 10px;text-align:right;">Late</th>
                   <th style="padding:10px 10px;text-align:right;">Leave</th>
                   <th style="padding:10px 10px;">Avg In / Out</th>
@@ -315,10 +309,6 @@ export async function downloadEmployeeMonthlyAttendancePdf(params: {
             statusLabel = 'On Time';
             badgeBg = '#E5F5EE';
             badgeColor = '#0E7C5B';
-          } else if (st === 'within_15') {
-            statusLabel = 'Just Time';
-            badgeBg = '#F6EFE0';
-            badgeColor = '#9A6B16';
           } else {
             statusLabel = 'Late';
             badgeBg = '#FEE2E2';
@@ -391,18 +381,14 @@ export async function downloadEmployeeMonthlyAttendancePdf(params: {
             </div>
           </div>
 
-          <div style="padding:18px 26px 8px;display:grid;grid-template-columns:repeat(5,1fr);gap:10px;">
+          <div style="padding:18px 26px 8px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
             <div style="background:#FAF8F2;border:1px solid #EAE5D9;border-radius:10px;padding:10px 12px;">
               <div style="font-size:10.5px;color:#64748B;font-weight:600;">Present Days</div>
               <div style="font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:700;color:#071A3C;margin-top:2px;font-variant-numeric:tabular-nums;">${summary.presentDays}</div>
             </div>
             <div style="background:#FAF8F2;border:1px solid #EAE5D9;border-radius:10px;padding:10px 12px;">
-              <div style="font-size:10.5px;color:#64748B;font-weight:600;">Before 8:00</div>
+              <div style="font-size:10.5px;color:#64748B;font-weight:600;">On Time (≤8:15)</div>
               <div style="font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:700;color:#0E7C5B;margin-top:2px;font-variant-numeric:tabular-nums;">${summary.onTimeDays}</div>
-            </div>
-            <div style="background:#FAF8F2;border:1px solid #EAE5D9;border-radius:10px;padding:10px 12px;">
-              <div style="font-size:10.5px;color:#64748B;font-weight:600;">Just Time</div>
-              <div style="font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:700;color:#9A6B16;margin-top:2px;font-variant-numeric:tabular-nums;">${summary.within15Days}</div>
             </div>
             <div style="background:#FAF8F2;border:1px solid #EAE5D9;border-radius:10px;padding:10px 12px;">
               <div style="font-size:10.5px;color:#64748B;font-weight:600;">Late (8:16+)</div>
