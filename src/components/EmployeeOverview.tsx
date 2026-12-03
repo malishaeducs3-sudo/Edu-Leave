@@ -233,7 +233,8 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
     });
   };
 
-  const firstName = employee.name.split(' ')[0];
+  const nameParts = employee.name.trim().split(/\s+/).filter(Boolean);
+  const lastName = nameParts[nameParts.length - 1] || employee.name;
   const currentMeta = LEAVE_TYPE_META[selectedType];
   const currentBalance = balances[selectedType];
 
@@ -256,7 +257,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                   transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
                   className="font-display font-bold text-[28px] sm:text-[32px] leading-tight text-white"
                 >
-                  Hello, <span className="text-[#E5B95B]">{firstName}</span>
+                  Hello, <span className="text-[#E5B95B]">{lastName}</span>
                 </motion.h1>
               ) : (
                 <motion.h1

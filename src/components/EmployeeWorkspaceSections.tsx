@@ -220,24 +220,24 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
           className="absolute inset-0 bg-gradient-to-b from-black/[0.04] via-transparent to-black/[0.16] pointer-events-none"
         />
 
-        {/* Top Wall Label Centered Over Plaster Wall */}
-        <div className="relative z-10 pt-5 px-6 lg:pl-[20%] flex justify-center">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/85 backdrop-blur-sm border border-[#D8D0C0] px-4 py-1.5 text-[11px] font-semibold tracking-[0.16em] text-[#7D5512] uppercase shadow-sm">
-            <span>Live Workspace Wall · {employee.branch || 'Mohakhali Branch'}</span>
+        {/* Top Wall Label Centered Over Smooth Plaster Alcove */}
+        <div className="relative z-10 pt-4 px-5 lg:pl-[41%] lg:pr-[7%] flex justify-center">
+          <div className="bg-white/80 backdrop-blur-sm border border-[#D8D0C0] rounded-md px-3 py-1 text-[10px] font-semibold tracking-[0.16em] text-[#7D5512] uppercase shadow-xs">
+            Live Workspace Wall · {employee.branch || 'Mohakhali Branch'}
           </div>
         </div>
 
-        {/* Hanging Wall Clock + Hanging Wall Calendar Mounted Side-by-Side */}
-        <div className="relative z-10 flex-1 flex flex-col md:flex-row items-center justify-center gap-8 sm:gap-12 lg:gap-16 px-5 sm:px-8 lg:pl-[20%] py-6">
-          {/* 1. Hanging Office Wall Clock */}
+        {/* Hanging Wall Clock + Hanging Wall Calendar Mounted Side-by-Side Inside Plaster Alcove */}
+        <div className="relative z-10 flex-1 flex flex-col sm:flex-row items-center justify-center gap-7 sm:gap-10 lg:gap-12 px-5 lg:pl-[41%] lg:pr-[7%] pt-4 pb-20 sm:pb-24">
+          {/* 1. Hanging Office Wall Clock (Realistic Wall-Mounted Scale) */}
           <div className="flex flex-col items-center">
-            {/* Brass Wall Mounting Stud & Shadow */}
-            <div className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-[#E5B95B] to-[#9A6B16] shadow-[0_3px_5px_rgba(0,0,0,0.45)] mb-1" />
-            <div className="relative w-[250px] h-[250px] sm:w-[288px] sm:h-[288px] rounded-full bg-white border-[11px] border-[#071A3C] shadow-[0_24px_42px_-10px_rgba(6,26,58,0.46),0_10px_18px_-4px_rgba(15,23,42,0.24),inset_0_6px_14px_rgba(15,23,42,0.14)] flex items-center justify-center select-none">
+            {/* Brass Wall Mounting Stud */}
+            <div className="w-2 h-2 rounded-full bg-gradient-to-b from-[#E5B95B] to-[#9A6B16] shadow-[0_2px_4px_rgba(0,0,0,0.45)] mb-0.5" />
+            <div className="relative w-[144px] h-[144px] sm:w-[164px] sm:h-[164px] rounded-full bg-white border-[6px] border-[#071A3C] shadow-[6px_14px_24px_-4px_rgba(24,18,10,0.38),2px_5px_10px_rgba(24,18,10,0.2),inset_0_4px_10px_rgba(15,23,42,0.14)] flex items-center justify-center select-none">
               {/* Inner Metallic Gold Bezel Line */}
               <div
                 aria-hidden="true"
-                className="absolute inset-[4px] rounded-full border border-[#C49635]/50 pointer-events-none"
+                className="absolute inset-[2.5px] rounded-full border border-[#C49635]/50 pointer-events-none"
               />
 
               {/* Precision SVG Clock Face + Rotating Live Hands */}
@@ -251,7 +251,7 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
                 {Array.from({ length: 60 }, (_, idx) => {
                   const angle = (idx * 6 * Math.PI) / 180;
                   const isHourMark = idx % 5 === 0;
-                  const rOuter = 108;
+                  const rOuter = 109;
                   const rInner = isHourMark ? 96 : 102;
                   const x1 = 120 + rInner * Math.sin(angle);
                   const y1 = 120 - rInner * Math.cos(angle);
@@ -265,7 +265,7 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
                       x2={x2}
                       y2={y2}
                       stroke={isHourMark ? '#061A3A' : '#94A3B8'}
-                      strokeWidth={isHourMark ? 2.6 : 1.1}
+                      strokeWidth={isHourMark ? 2.8 : 1.15}
                       strokeLinecap="round"
                     />
                   );
@@ -282,10 +282,10 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
                     <text
                       key={num}
                       x={x}
-                      y={y + 4.5}
+                      y={y + 5}
                       textAnchor="middle"
                       fill="#061A3A"
-                      fontSize="14.5"
+                      fontSize="15"
                       fontWeight="700"
                       fontFamily="var(--font-serif)"
                     >
@@ -297,12 +297,12 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
                 {/* Dial Branding */}
                 <text
                   x="120"
-                  y="73"
+                  y="76"
                   textAnchor="middle"
                   fill="#9A6B16"
                   fontSize="8.5"
                   fontWeight="700"
-                  letterSpacing="2.2"
+                  letterSpacing="2"
                 >
                   EDU-LEAVE
                 </text>
@@ -315,7 +315,7 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
                     x2="120"
                     y2="68"
                     stroke="#061A3A"
-                    strokeWidth="5.4"
+                    strokeWidth="5.6"
                     strokeLinecap="round"
                   />
                 </g>
@@ -328,7 +328,7 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
                     x2="120"
                     y2="43"
                     stroke="#0F2A56"
-                    strokeWidth="3.6"
+                    strokeWidth="3.8"
                     strokeLinecap="round"
                   />
                 </g>
@@ -341,7 +341,7 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
                     x2="120"
                     y2="34"
                     stroke="#B91C1C"
-                    strokeWidth="1.8"
+                    strokeWidth="1.9"
                     strokeLinecap="round"
                   />
                 </g>
@@ -350,56 +350,56 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
                 <circle cx="120" cy="120" r="6" fill="#C49635" stroke="#061A3A" strokeWidth="2.2" />
               </svg>
 
-              {/* Debossed Live Digital Time Window inside Lower Dial */}
-              <div className="absolute bottom-[18%] left-1/2 -translate-x-1/2 debossed-clock-well rounded-lg px-2.5 py-1 pointer-events-none">
-                <span className="debossed-clock-numeral font-mono font-bold text-[12px] sm:text-[13px] tracking-wider tabular-nums whitespace-nowrap block">
+              {/* Compact Digital Readout Clear of the 6 Numeral */}
+              <div className="absolute bottom-[25.5%] left-1/2 -translate-x-1/2 debossed-clock-well rounded px-1.5 py-[1.5px] pointer-events-none">
+                <span className="debossed-clock-numeral font-mono font-bold text-[8.5px] sm:text-[9.5px] tracking-tight tabular-nums whitespace-nowrap block leading-tight">
                   {hours12}:{minutesStr}:{secondsStr} {period}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* 2. Hanging Wall Calendar with Live Date & Mini Month Grid */}
+          {/* 2. Hanging Wall Calendar with Live Date & Compact Month Grid */}
           <div className="flex flex-col items-center">
             {/* Hanging Brass Pin + Cord */}
-            <div className="relative flex flex-col items-center -mb-1 z-10">
-              <div className="w-3 h-3 rounded-full bg-gradient-to-b from-[#E5B95B] to-[#8B5E10] shadow-[0_3px_5px_rgba(0,0,0,0.45)]" />
-              <svg width="84" height="20" viewBox="0 0 84 20" className="-mt-1">
-                <line x1="42" y1="2" x2="10" y2="19" stroke="#5C4D3B" strokeWidth="1.8" />
-                <line x1="42" y1="2" x2="74" y2="19" stroke="#5C4D3B" strokeWidth="1.8" />
+            <div className="relative flex flex-col items-center -mb-0.5 z-10">
+              <div className="w-2 h-2 rounded-full bg-gradient-to-b from-[#E5B95B] to-[#8B5E10] shadow-[0_2px_4px_rgba(0,0,0,0.45)]" />
+              <svg width="56" height="14" viewBox="0 0 56 14" className="-mt-0.5">
+                <line x1="28" y1="1.5" x2="6" y2="13.5" stroke="#5C4D3B" strokeWidth="1.4" />
+                <line x1="28" y1="1.5" x2="50" y2="13.5" stroke="#5C4D3B" strokeWidth="1.4" />
               </svg>
             </div>
 
-            <div className="w-[258px] sm:w-[276px] rounded-xl bg-white border border-[#CBD5E1] shadow-[0_24px_42px_-10px_rgba(6,26,58,0.4),0_10px_18px_-4px_rgba(15,23,42,0.2)] overflow-hidden">
+            <div className="w-[156px] sm:w-[172px] rounded-lg bg-white border border-[#CBD5E1] shadow-[6px_14px_24px_-4px_rgba(24,18,10,0.36),2px_5px_10px_rgba(24,18,10,0.18)] overflow-hidden">
               {/* Red Calendar Header Binding with Brass Eyelets */}
-              <div className="relative bg-gradient-to-b from-[#B91C1C] to-[#881313] text-white px-4 pt-3 pb-2.5 text-center">
-                <div className="flex items-center justify-between px-4 mb-1">
-                  <span className="w-2 h-2 rounded-full bg-[#F8FAFC] ring-2 ring-[#450A0A]/60" />
-                  <span className="text-[12px] font-bold tracking-[0.2em] uppercase">
+              <div className="relative bg-gradient-to-b from-[#B91C1C] to-[#881313] text-white px-2.5 py-1.5 text-center">
+                <div className="flex items-center justify-between px-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#F8FAFC] ring-1 ring-[#450A0A]/60" />
+                  <span className="text-[9.5px] font-bold tracking-[0.16em] uppercase">
                     {monthYearUpper}
                   </span>
-                  <span className="w-2 h-2 rounded-full bg-[#F8FAFC] ring-2 ring-[#450A0A]/60" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#F8FAFC] ring-1 ring-[#450A0A]/60" />
                 </div>
               </div>
 
               {/* Today's Date Sheet */}
-              <div className="px-4 pt-3.5 pb-3 text-center border-b border-[#EFECE4]">
-                <div className="text-[11.5px] font-bold tracking-[0.22em] text-[#9A6B16] uppercase">
+              <div className="px-2.5 pt-2 pb-1.5 text-center border-b border-[#EFECE4]">
+                <div className="text-[8.5px] font-bold tracking-[0.2em] text-[#9A6B16] uppercase">
                   {weekdayStr}
                 </div>
-                <div className="mt-1.5 inline-flex items-center justify-center debossed-clock-well rounded-xl px-6 py-1.5">
-                  <span className="debossed-clock-numeral font-display font-bold text-[50px] sm:text-[54px] leading-none tabular-nums">
+                <div className="mt-1 inline-flex items-center justify-center debossed-clock-well rounded-lg px-4 py-0.5">
+                  <span className="debossed-clock-numeral font-display font-bold text-[30px] sm:text-[34px] leading-none tabular-nums">
                     {dayNumber}
                   </span>
                 </div>
-                <div className="text-[12.5px] font-semibold text-[#061A3A] mt-2">
+                <div className="text-[10px] font-semibold text-[#061A3A] mt-1">
                   {fullDateStr}
                 </div>
               </div>
 
               {/* Compact Live Month Grid */}
-              <div className="px-3.5 py-2.5 bg-[#FAF8F2]/80">
-                <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-bold text-[#64748B] mb-1">
+              <div className="px-2 py-1.5 bg-[#FAF8F2]/80">
+                <div className="grid grid-cols-7 gap-0.5 text-center text-[8px] font-bold text-[#64748B] mb-0.5">
                   <span className="text-[#B91C1C]">Su</span>
                   <span>Mo</span>
                   <span>Tu</span>
@@ -408,10 +408,10 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
                   <span>Fr</span>
                   <span>Sa</span>
                 </div>
-                <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] tabular-nums">
+                <div className="grid grid-cols-7 gap-0.5 text-center text-[9px] tabular-nums">
                   {currentMonthGrid.map((cell) => {
                     if (cell.day === null) {
-                      return <span key={cell.iso} className="h-6" />;
+                      return <span key={cell.iso} className="h-[17px]" />;
                     }
                     const isToday = cell.day === dayNumber;
                     const holidayName = holidayDateMap.get(cell.iso);
@@ -419,7 +419,7 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
                       <span
                         key={cell.iso}
                         title={holidayName || cell.iso}
-                        className={`h-6 flex items-center justify-center rounded-md font-semibold ${
+                        className={`h-[17px] flex items-center justify-center rounded font-semibold ${
                           isToday
                             ? 'bg-[#061A3A] text-white ring-1 ring-[#C49635]'
                             : holidayName
@@ -440,7 +440,7 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
         </div>
 
         {/* Clean Frosted Office Timing Strip Resting on Bottom Architectural Ledge */}
-        <div className="relative z-10 bg-white/92 backdrop-blur-md border-t border-[#D7CFC0] px-5 sm:px-8 py-3.5 lg:pl-[20%]">
+        <div className="relative z-10 bg-white/92 backdrop-blur-md border-t border-[#D7CFC0] px-5 sm:px-8 py-3 lg:pl-[41%] lg:pr-[7%]">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center tabular-nums">
             <div>
               <div className="text-[11px] font-medium text-[#64748B]">Official Office Hours</div>
