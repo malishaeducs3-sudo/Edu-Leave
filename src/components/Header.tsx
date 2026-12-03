@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavTab, UserRole } from '../types/leave';
+import { NavTab, UserRole, WorkspaceConfig } from '../types/leave';
 import { motion } from 'motion/react';
 
 interface HeaderProps {
@@ -7,6 +7,7 @@ interface HeaderProps {
   onRoleChange: (role: UserRole) => void;
   onTabChange: (tab: NavTab) => void;
   onLogoClick?: () => void;
+  workspaceConfig?: WorkspaceConfig;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -14,7 +15,28 @@ export const Header: React.FC<HeaderProps> = ({
   onRoleChange,
   onTabChange,
   onLogoClick,
+  workspaceConfig,
 }) => {
+  const brandName = workspaceConfig?.style.brandName?.trim() || 'Edu-Leave';
+  const accentColor = workspaceConfig?.style.accentColor || '#C49635';
+  const primaryColor = workspaceConfig?.style.primaryColor || '#081C3E';
+  const showTeamLead = workspaceConfig?.structure.showTeamLeadPortal ?? true;
+  const showHr = workspaceConfig?.structure.showHrPortal ?? true;
+
+  const roleTabs = (
+    [
+      { id: 'employee', label: 'Employee', shortLabel: 'Emp', visible: true },
+      {
+        id: 'team_lead',
+        label: 'Team Lead',
+        shortLabel: 'Lead',
+        visible: showTeamLead || role === 'team_lead',
+      },
+      { id: 'hr', label: 'HR', shortLabel: 'HR', visible: showHr || role === 'hr' },
+      { id: 'control_panel', label: 'Control Panel', shortLabel: 'Admin', visible: true },
+    ] as const
+  ).filter((item) => item.visible);
+
   return (
     <header className="bg-white border-b border-[#EAE5DA] sticky top-0 z-30">
       <div className="max-w-[1640px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -28,9 +50,10 @@ export const Header: React.FC<HeaderProps> = ({
               onTabChange('primary');
               onLogoClick?.();
             }}
-            className="font-display font-bold text-[19px] sm:text-[20px] tracking-tight bg-[#C49635] hover:bg-[#B38628] text-white px-3.5 py-1.5 rounded-xl shadow-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#071A3C]"
+            style={{ backgroundColor: accentColor }}
+            className="font-display font-bold text-[19px] sm:text-[20px] tracking-tight text-white px-3.5 py-1.5 rounded-xl shadow-xs whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#071A3C]"
           >
-            Edu-Leave
+            {brandName}
           </motion.button>
         </div>
 
@@ -41,13 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Workspace role"
             className="flex items-center recessed-3d-tray-white rounded-lg p-1 gap-1"
           >
-            {(
-              [
-                { id: 'employee', label: 'Employee', shortLabel: 'Emp' },
-                { id: 'team_lead', label: 'Team Lead', shortLabel: 'Lead' },
-                { id: 'hr', label: 'HR', shortLabel: 'HR' },
-              ] as const
-            ).map((item) => {
+            {roleTabs.map((item) => {
               const isActive = role === item.id;
               return (
                 <motion.button
@@ -75,6 +92,7 @@ export const Header: React.FC<HeaderProps> = ({
                         duration: 0.42,
                         ease: [0.22, 1, 0.36, 1],
                       }}
+                      style={{ backgroundColor: primaryColor }}
                       className="absolute inset-0 rounded-md raised-3d-pill"
                     />
                   )}
@@ -89,3 +107,4 @@ export const Header: React.FC<HeaderProps> = ({
     </header>
   );
 };
+

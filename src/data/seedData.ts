@@ -7,12 +7,37 @@ import {
   LeaveTypeMeta,
   NoticeItem,
   PublicHoliday,
+  WorkspaceConfig,
 } from '../types/leave';
 
 export const TODAY_ISO = '2026-11-28';
 
 export const TEAM_LEAD_PIN = 'it123';
 export const HR_PIN = 'hr123';
+export const CONTROL_PANEL_ADMIN_EMAIL = 'admin@malishaedu.com';
+export const CONTROL_PANEL_ADMIN_PASSWORD = 'admin123';
+
+export const DEFAULT_WORKSPACE_CONFIG: WorkspaceConfig = {
+  style: {
+    brandName: 'Edu-Leave',
+    accentColor: '#C49635',
+    primaryColor: '#061A3A',
+    canvasBg: '#FAF8F2',
+    cardCorner: 'standard',
+    sidebarPosition: 'left',
+  },
+  structure: {
+    showDashboardSection: true,
+    showPortfolioSection: true,
+    showLeaveSection: true,
+    showAttendanceSection: true,
+    showHolidaySection: true,
+    showNoticeTicker: true,
+    showWallBackdrop: true,
+    showTeamLeadPortal: true,
+    showHrPortal: true,
+  },
+};
 
 export const DEFAULT_QUOTAS = {
   earn: 18,

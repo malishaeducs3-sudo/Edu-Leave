@@ -3,10 +3,19 @@ import {
   AttendanceRecord,
   Employee,
   LeaveRequest,
+  OfficeHoursSettings,
   PublicHoliday,
 } from '../types/leave';
 import { TODAY_ISO } from '../data/seedData';
 import { isSundayIso } from './leaveHelpers';
+
+export const DEFAULT_OFFICE_HOURS_SETTINGS: OfficeHoursSettings = {
+  startTime: '08:15',
+  endTime: '16:15',
+  graceCutoffTime: '08:15',
+  graceWindowStart: '08:00',
+  weeklyOffDay: 'Sunday',
+};
 
 export const OFFICE_HOURS = {
   start: '08:15',
@@ -20,6 +29,26 @@ export const ATTENDANCE_RULES = {
   justTimeEndMinutes: 8 * 60 + 15, // 8:16 AM+ -> Late
 };
 
+export function getCutoffMinutesFromSettings(settings?: OfficeHoursSettings): number {
+  if (!settings) return ATTENDANCE_RULES.earlyCutoffMinutes;
+  const parsed = parseTimeToMinutes(settings.graceCutoffTime);
+  return parsed !== null ? parsed : ATTENDANCE_RULES.earlyCutoffMinutes;
+}
+
+export function getOfficeHoursLabels(settings?: OfficeHoursSettings) {
+  const active = settings || DEFAULT_OFFICE_HOURS_SETTINGS;
+  const startLabel = formatTime12h(active.startTime);
+  const endLabel = formatTime12h(active.endTime);
+  const graceStartLabel = formatTime12h(active.graceWindowStart);
+  const graceEndLabel = formatTime12h(active.graceCutoffTime);
+  return {
+    rangeLabel: `${startLabel} – ${endLabel}`,
+    graceWindowLabel: `${graceStartLabel} – ${graceEndLabel}`,
+    graceCutoffLabel: graceEndLabel,
+    weeklyOffDay: active.weeklyOffDay,
+  };
+}
+
 export function parseTimeToMinutes(hhmm: string): number | null {
   if (!hhmm || !hhmm.includes(':')) return null;
   const [hStr, mStr] = hhmm.split(':');
@@ -29,10 +58,13 @@ export function parseTimeToMinutes(hhmm: string): number | null {
   return h * 60 + m;
 }
 
-export function classifyInTime(inTime: string): AttendancePunctualityStatus {
+export function classifyInTime(
+  inTime: string,
+  earlyCutoffMinutes: number = ATTENDANCE_RULES.earlyCutoffMinutes
+): AttendancePunctualityStatus {
   const mins = parseTimeToMinutes(inTime);
   if (mins === null) return 'absent';
-  if (mins <= ATTENDANCE_RULES.earlyCutoffMinutes) return 'on_time';
+  if (mins <= earlyCutoffMinutes) return 'on_time';
   return 'late';
 }
 
@@ -138,7 +170,8 @@ export function computeEmployeeMonthlySummary(
   yearMonth: string,
   records: AttendanceRecord[],
   requests: LeaveRequest[],
-  holidays: PublicHoliday[]
+  holidays: PublicHoliday[],
+  earlyCutoffMinutes: number = ATTENDANCE_RULES.earlyCutoffMinutes
 ): EmployeeMonthlyAttendanceSummary {
   const monthDates = getMonthDates(yearMonth);
   const holidaySet = new Set(holidays.map((h) => h.date));
@@ -183,7 +216,7 @@ export function computeEmployeeMonthlySummary(
 
     if (rec && rec.inTime) {
       presentDays++;
-      const status = classifyInTime(rec.inTime);
+      const status = classifyInTime(rec.inTime, earlyCutoffMinutes);
       if (status === 'on_time') onTimeDays++;
       else if (status === 'within_15') within15Days++;
       else if (status === 'late') lateDays++;

@@ -30,6 +30,7 @@ import {
   LeaveRule,
   NavTab,
   NoticeItem,
+  OfficeHoursSettings,
   PublicHoliday,
   RequestStatus,
 } from '../types/leave';
@@ -76,6 +77,7 @@ interface HrViewProps {
   onTogglePublishNotice: (noticeId: string) => void;
   onSaveNotice: (notice: NoticeItem) => void;
   onDeleteNotice: (noticeId: string) => void;
+  officeSettings?: OfficeHoursSettings;
 }
 
 type HrSectionBox = 'approvals' | 'calendar' | 'portfolio' | 'holidays' | 'attendance' | 'notice';
@@ -110,6 +112,7 @@ export const HrView: React.FC<HrViewProps> = ({
   onTogglePublishNotice,
   onSaveNotice,
   onDeleteNotice,
+  officeSettings,
 }) => {
   const [activeBox, setActiveBox] = useState<HrSectionBox>('approvals');
 
@@ -693,6 +696,7 @@ export const HrView: React.FC<HrViewProps> = ({
               requests={requests}
               holidays={holidays}
               records={attendanceRecords}
+              officeSettings={officeSettings}
               onUpsertAttendance={onUpsertAttendance}
               onBulkUpsertAttendance={onBulkUpsertAttendance}
               onDeleteAttendance={onDeleteAttendance}

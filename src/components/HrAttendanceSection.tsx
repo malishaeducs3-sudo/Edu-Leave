@@ -16,6 +16,7 @@ import {
   Employee,
   EmployeeBranch,
   LeaveRequest,
+  OfficeHoursSettings,
   PublicHoliday,
 } from '../types/leave';
 import {
@@ -24,9 +25,11 @@ import {
   computeEmployeeMonthlySummary,
   formatTime12h,
   formatYearMonthLabel,
+  getCutoffMinutesFromSettings,
   getDatesInRange,
   getLiveTodayIso,
   getMonthDates,
+  getOfficeHoursLabels,
   getWeekdayShort,
   parseFlexibleTimeInput,
 } from '../utils/attendanceHelpers';
@@ -39,6 +42,7 @@ interface HrAttendanceSectionProps {
   requests: LeaveRequest[];
   holidays: PublicHoliday[];
   records: AttendanceRecord[];
+  officeSettings?: OfficeHoursSettings;
   onUpsertAttendance: (record: AttendanceRecord) => void;
   onBulkUpsertAttendance: (records: AttendanceRecord[]) => void;
   onDeleteAttendance: (employeeId: string, date: string) => void;
@@ -159,11 +163,17 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
   requests,
   holidays,
   records,
+  officeSettings,
   onUpsertAttendance,
   onBulkUpsertAttendance,
   onDeleteAttendance,
 }) => {
   const liveTodayIso = useMemo(() => getLiveTodayIso(), []);
+  const cutoffMinutes = useMemo(
+    () => getCutoffMinutesFromSettings(officeSettings),
+    [officeSettings]
+  );
+  const officeLabels = useMemo(() => getOfficeHoursLabels(officeSettings), [officeSettings]);
 
   const [selectedMonth, setSelectedMonth] = useState<string>(liveTodayIso.slice(0, 7));
   const [fromDate, setFromDate] = useState<string>(liveTodayIso);
@@ -173,7 +183,7 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
   const [selectedBranch, setSelectedBranch] = useState<'all' | EmployeeBranch>('all');
   const [selectedEmployeeFilter, setSelectedEmployeeFilter] = useState<string>('all');
   const [registerFilter, setRegisterFilter] = useState<RegisterRowFilter>('all');
-  const defaultOutTime = '16:15';
+  const defaultOutTime = officeSettings?.endTime || '16:15';
 
   const [selectedEmpModalId, setSelectedEmpModalId] = useState<string | null>(null);
   const [generatingEmpPdfId, setGeneratingEmpPdfId] = useState<string | null>(null);
@@ -304,10 +314,10 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
     }
     return allRegisterRows.filter((row) => {
       if (!row.record?.inTime) return false;
-      const st = classifyInTime(row.record.inTime);
+      const st = classifyInTime(row.record.inTime, cutoffMinutes);
       return st === 'late';
     });
-  }, [allRegisterRows, registerFilter]);
+  }, [allRegisterRows, registerFilter, cutoffMinutes]);
 
   const registerScopeStats = useMemo(() => {
     let logged = 0;
@@ -319,7 +329,7 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
     for (const row of allRegisterRows) {
       if (row.record?.inTime) {
         logged++;
-        const st = classifyInTime(row.record.inTime);
+        const st = classifyInTime(row.record.inTime, cutoffMinutes);
         if (st === 'on_time') onTime++;
         else if (st === 'within_15') within15++;
         else if (st === 'late') late++;
@@ -338,7 +348,7 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
       onLeave,
       missing,
     };
-  }, [allRegisterRows]);
+  }, [allRegisterRows, cutoffMinutes]);
 
   // 4 KPI Cards dynamically reflect current range
   const kpiTotals = useMemo(() => {
@@ -432,20 +442,20 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-[#FAF8F2] border border-[#EAE5D9] rounded-2xl px-5 py-4">
           <div className="flex items-center justify-between text-[12.5px] font-medium text-[#475569]">
-            <span>On Time (Up to 8:15 AM)</span>
+            <span>On Time (Up to {officeLabels.graceCutoffLabel})</span>
             <CheckCircle2 className="w-4 h-4 text-[#0E7C5B]" />
           </div>
           <div className="font-display font-bold text-[30px] text-[#0E7C5B] tabular-nums mt-2 leading-none">
             {kpiTotals.onTime}
           </div>
           <div className="text-[12px] text-[#64748B] mt-2 tabular-nums">
-            {kpiTotals.onTimePct}% on time (≤8:15 AM)
+            {kpiTotals.onTimePct}% on time (≤{officeLabels.graceCutoffLabel})
           </div>
         </div>
 
         <div className="bg-[#FAF8F2] border border-[#EAE5D9] rounded-2xl px-5 py-4">
           <div className="flex items-center justify-between text-[12.5px] font-medium text-[#475569]">
-            <span>Late Arrivals (8:16+)</span>
+            <span>Late Arrivals</span>
             <AlertTriangle className="w-4 h-4 text-[#B91C1C]" />
           </div>
           <div className="font-display font-bold text-[30px] text-[#B91C1C] tabular-nums mt-2 leading-none">
@@ -465,7 +475,7 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
             {kpiTotals.present}
           </div>
           <div className="text-[12px] text-[#64748B] mt-2 tabular-nums truncate">
-            Office: 8:15 AM–4:15 PM · {kpiTotals.scopeNote}
+            Office: {officeLabels.rangeLabel} · {kpiTotals.scopeNote}
           </div>
         </div>
       </section>
@@ -711,7 +721,7 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
                     const inTime = rec?.inTime || '';
                     const outTime = rec?.outTime || '';
                     const note = rec?.note || '';
-                    const status = inTime ? classifyInTime(inTime) : 'absent';
+                    const status = inTime ? classifyInTime(inTime, cutoffMinutes) : 'absent';
 
                     const badge = inTime
                       ? status === 'on_time'
@@ -863,7 +873,8 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
                 selectedMonth,
                 records,
                 requests,
-                holidays
+                holidays,
+                cutoffMinutes
               );
               const monthDates = getMonthDates(selectedMonth);
               const approvedLeaves = new Set<string>();
@@ -950,13 +961,13 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-[#64748B]">On Time (≤8:15 AM)</div>
+                      <div className="text-[11px] text-[#64748B]">On Time (≤{officeLabels.graceCutoffLabel})</div>
                       <div className="font-display font-bold text-[19px] text-[#0E7C5B] tabular-nums">
                         {summary.onTimeDays}d
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-[#64748B]">Late (8:16+)</div>
+                      <div className="text-[11px] text-[#64748B]">Late</div>
                       <div className="font-display font-bold text-[19px] text-[#B91C1C] tabular-nums">
                         {summary.lateDays}d
                       </div>
@@ -996,7 +1007,7 @@ export const HrAttendanceSection: React.FC<HrAttendanceSectionProps> = ({
                             let badgeCls = 'bg-[#F1F5F9] text-[#64748B]';
 
                             if (inTime) {
-                              const st = classifyInTime(inTime);
+                              const st = classifyInTime(inTime, cutoffMinutes);
                               if (st === 'on_time') {
                                 statusLabel = 'On Time';
                                 badgeCls = 'bg-[#E5F5EE] text-[#0E7C5B]';

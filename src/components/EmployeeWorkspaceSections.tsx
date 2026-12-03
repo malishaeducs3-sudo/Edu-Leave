@@ -25,7 +25,9 @@ import {
   LeaveRequest,
   NoticeCategory,
   NoticeItem,
+  OfficeHoursSettings,
   PublicHoliday,
+  WorkspaceConfig,
 } from '../types/leave';
 import { LEAVE_TYPE_META } from '../data/seedData';
 import {
@@ -40,8 +42,10 @@ import {
   computeEmployeeMonthlySummary,
   formatTime12h,
   formatYearMonthLabel,
+  getCutoffMinutesFromSettings,
   getLiveTodayIso,
   getMonthDates,
+  getOfficeHoursLabels,
   getWeekdayShort,
 } from '../utils/attendanceHelpers';
 
@@ -57,6 +61,8 @@ interface EmployeeDashboardSectionProps {
   notices: NoticeItem[];
   readNoticeIds: string[];
   records: AttendanceRecord[];
+  officeSettings?: OfficeHoursSettings;
+  workspaceConfig?: WorkspaceConfig;
   onSelectEmployee: (employeeId: string) => void;
   onNavigateSection: (section: EmployeeSection) => void;
 }
@@ -65,9 +71,15 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
   employee,
   holidays,
   notices,
+  officeSettings,
+  workspaceConfig,
 }) => {
   const [now, setNow] = useState<Date>(() => new Date());
   const [selectedNotice, setSelectedNotice] = useState<NoticeItem | null>(null);
+  const officeLabels = useMemo(() => getOfficeHoursLabels(officeSettings), [officeSettings]);
+  const showNoticeTicker = workspaceConfig?.structure.showNoticeTicker ?? true;
+  const showWallBackdrop = workspaceConfig?.structure.showWallBackdrop ?? true;
+  const wallTextBrand = (workspaceConfig?.style.brandName?.trim() || 'EDU-LEAVE').toUpperCase();
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -142,10 +154,11 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
   return (
     <div className="space-y-6">
       {/* Live TV Broadcast Scrolling Headline Ticker at Top: Recent Notice */}
-      <section
-        aria-label="Recent Notice Live Headlines"
-        className="rounded-xl border border-[#CBD5E1] bg-white overflow-hidden flex items-stretch shadow-[0_6px_16px_-6px_rgba(15,23,42,0.12)]"
-      >
+      {showNoticeTicker && (
+        <section
+          aria-label="Recent Notice Live Headlines"
+          className="rounded-xl border border-[#CBD5E1] bg-white overflow-hidden flex items-stretch shadow-[0_6px_16px_-6px_rgba(15,23,42,0.12)]"
+        >
         <div className="bg-[#B91C1C] text-white px-4 sm:px-5 py-3.5 flex items-center gap-2 shrink-0 select-none">
           <Radio className="w-4 h-4 text-[#FDE68A] shrink-0" />
           <span className="font-display font-bold text-[13px] sm:text-[14px] tracking-wide whitespace-nowrap">
@@ -202,33 +215,50 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
           <span>{sortedNotices.length} Live</span>
         </div>
       </section>
+      )}
 
       {/* Architectural Office Wall Scene with Hanging Live Wall Clock & Wall Calendar */}
       <section
         aria-label="Live Wall Clock and Calendar"
-        className="relative rounded-2xl border border-[#CFD5DF] overflow-hidden bg-gradient-to-br from-[#F3EFE6] via-[#E8E2D5] to-[#DCD3C2] shadow-[0_14px_30px_-14px_rgba(15,23,42,0.22)] min-h-[500px] sm:min-h-[540px] flex flex-col justify-between"
+        className={`relative rounded-2xl border border-[#CFD5DF] overflow-hidden shadow-[0_14px_30px_-14px_rgba(15,23,42,0.22)] flex flex-col justify-between ${
+          showWallBackdrop
+            ? 'bg-gradient-to-br from-[#F3EFE6] via-[#E8E2D5] to-[#DCD3C2] min-h-[500px] sm:min-h-[540px]'
+            : 'bg-white min-h-[420px] sm:min-h-[450px]'
+        }`}
       >
         {/* Photorealistic Office Wall Background Image */}
-        <img
-          src={officeWallBackdrop}
-          alt="Corporate office architectural wall backdrop"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-black/[0.04] via-transparent to-black/[0.16] pointer-events-none"
-        />
+        {showWallBackdrop && (
+          <>
+            <img
+              src={officeWallBackdrop}
+              alt="Corporate office architectural wall backdrop"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-b from-black/[0.04] via-transparent to-black/[0.16] pointer-events-none"
+            />
+          </>
+        )}
 
         {/* Top Wall Label Centered Over Smooth Plaster Alcove */}
-        <div className="relative z-10 pt-4 px-5 lg:pl-[41%] lg:pr-[7%] flex justify-center">
+        <div
+          className={`relative z-10 pt-4 px-5 flex justify-center ${
+            showWallBackdrop ? 'lg:pl-[41%] lg:pr-[7%]' : ''
+          }`}
+        >
           <div className="bg-white/80 backdrop-blur-sm border border-[#D8D0C0] rounded-md px-3 py-1 text-[10px] font-semibold tracking-[0.16em] text-[#7D5512] uppercase shadow-xs">
             Live Workspace Wall · {employee.branch || 'Mohakhali Branch'}
           </div>
         </div>
 
         {/* Hanging Wall Clock + Hanging Wall Calendar Mounted Side-by-Side Inside Plaster Alcove */}
-        <div className="relative z-10 flex-1 flex flex-col sm:flex-row items-center justify-center gap-7 sm:gap-10 lg:gap-12 px-5 lg:pl-[41%] lg:pr-[7%] pt-4 pb-20 sm:pb-24">
+        <div
+          className={`relative z-10 flex-1 flex flex-col sm:flex-row items-center justify-center gap-7 sm:gap-10 lg:gap-12 px-5 pt-4 pb-20 sm:pb-24 ${
+            showWallBackdrop ? 'lg:pl-[41%] lg:pr-[7%]' : ''
+          }`}
+        >
           {/* 1. Hanging Office Wall Clock (Realistic Wall-Mounted Scale) */}
           <div className="flex flex-col items-center">
             {/* Brass Wall Mounting Stud */}
@@ -304,7 +334,7 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
                   fontWeight="700"
                   letterSpacing="2"
                 >
-                  EDU-LEAVE
+                  {wallTextBrand}
                 </text>
 
                 {/* Hour Hand */}
@@ -440,18 +470,22 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
         </div>
 
         {/* Clean Frosted Office Timing Strip Resting on Bottom Architectural Ledge */}
-        <div className="relative z-10 bg-white/92 backdrop-blur-md border-t border-[#D7CFC0] px-5 sm:px-8 py-3 lg:pl-[41%] lg:pr-[7%]">
+        <div
+          className={`relative z-10 bg-white/92 backdrop-blur-md border-t border-[#D7CFC0] px-5 sm:px-8 py-3 ${
+            showWallBackdrop ? 'lg:pl-[41%] lg:pr-[7%]' : ''
+          }`}
+        >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center tabular-nums">
             <div>
               <div className="text-[11px] font-medium text-[#64748B]">Official Office Hours</div>
               <div className="text-[13.5px] font-semibold text-[#061A3A] mt-0.5">
-                8:15 AM – 4:15 PM
+                {officeLabels.rangeLabel}
               </div>
             </div>
             <div>
               <div className="text-[11px] font-medium text-[#64748B]">Check-In Grace Window</div>
               <div className="text-[13.5px] font-semibold text-[#9A6B16] mt-0.5">
-                8:00 AM – 8:15 AM
+                {officeLabels.graceWindowLabel}
               </div>
             </div>
             <div>
@@ -1000,6 +1034,7 @@ interface EmployeeAttendanceSectionProps {
   requests: LeaveRequest[];
   holidays: PublicHoliday[];
   records: AttendanceRecord[];
+  officeSettings?: OfficeHoursSettings;
   onSelectEmployee: (employeeId: string) => void;
 }
 
@@ -1009,11 +1044,18 @@ export const EmployeeAttendanceSection: React.FC<EmployeeAttendanceSectionProps>
   requests,
   holidays,
   records,
+  officeSettings,
   onSelectEmployee,
 }) => {
   const liveTodayIso = useMemo(() => getLiveTodayIso(), []);
   const [selectedMonth, setSelectedMonth] = useState<string>(liveTodayIso.slice(0, 7));
   const [statusFilter, setStatusFilter] = useState<'all' | 'on_time' | 'late'>('all');
+
+  const cutoffMinutes = useMemo(
+    () => getCutoffMinutesFromSettings(officeSettings),
+    [officeSettings]
+  );
+  const officeLabels = useMemo(() => getOfficeHoursLabels(officeSettings), [officeSettings]);
 
   const summary = useMemo(
     () =>
@@ -1022,9 +1064,10 @@ export const EmployeeAttendanceSection: React.FC<EmployeeAttendanceSectionProps>
         selectedMonth,
         records,
         requests,
-        holidays
+        holidays,
+        cutoffMinutes
       ),
-    [employee, selectedMonth, records, requests, holidays]
+    [employee, selectedMonth, records, requests, holidays, cutoffMinutes]
   );
 
   const holidayMap = useMemo(
@@ -1059,7 +1102,7 @@ export const EmployeeAttendanceSection: React.FC<EmployeeAttendanceSectionProps>
         const rec = recordMap.get(iso);
         const inTime = rec?.inTime || '';
         const outTime = rec?.outTime || '';
-        const status = inTime ? classifyInTime(inTime) : 'absent';
+        const status = inTime ? classifyInTime(inTime, cutoffMinutes) : 'absent';
         return {
           iso,
           rec,
@@ -1075,7 +1118,7 @@ export const EmployeeAttendanceSection: React.FC<EmployeeAttendanceSectionProps>
         if (statusFilter === 'all') return true;
         return Boolean(row.inTime) && row.status === statusFilter;
       });
-  }, [selectedMonth, recordMap, approvedLeaveDates, holidayMap, statusFilter]);
+  }, [selectedMonth, recordMap, approvedLeaveDates, holidayMap, statusFilter, cutoffMinutes]);
 
   const stepMonth = (delta: number) => {
     const [y, m] = selectedMonth.split('-').map(Number);
@@ -1089,7 +1132,7 @@ export const EmployeeAttendanceSection: React.FC<EmployeeAttendanceSectionProps>
       <section className="bg-[#061A3A] rounded-2xl px-6 sm:px-8 py-6 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="text-[11px] font-semibold tracking-[0.1em] text-[#C8A04B] uppercase mb-1.5">
-            {employee.id} · {employee.branch || 'Mohakhali Branch'} · 8:15 AM – 4:15 PM
+            {employee.id} · {employee.branch || 'Mohakhali Branch'} · {officeLabels.rangeLabel}
           </div>
           <h1 className="font-display font-bold text-[26px] sm:text-[30px] leading-tight text-white">
             Attendance Log
@@ -1117,27 +1160,27 @@ export const EmployeeAttendanceSection: React.FC<EmployeeAttendanceSectionProps>
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="elevated-white-card rounded-lg px-5 py-4">
           <div className="flex items-center justify-between text-[12.5px] font-medium text-[#475569]">
-            <span>On Time (Up to 8:15 AM)</span>
+            <span>On Time (Up to {officeLabels.graceCutoffLabel})</span>
             <CheckCircle2 className="w-4 h-4 text-[#0E7C5B]" />
           </div>
           <div className="font-display font-bold text-[30px] text-[#0E7C5B] tabular-nums mt-2 leading-none">
             {summary.onTimeDays}
           </div>
           <div className="text-[12px] text-[#64748B] mt-2 tabular-nums">
-            {formatYearMonthLabel(selectedMonth)} · Includes 8:00–8:15 AM
+            {formatYearMonthLabel(selectedMonth)} · Grace {officeLabels.graceWindowLabel}
           </div>
         </div>
 
         <div className="elevated-white-card rounded-lg px-5 py-4">
           <div className="flex items-center justify-between text-[12.5px] font-medium text-[#475569]">
-            <span>Late Arrivals (8:16+)</span>
+            <span>Late Arrivals</span>
             <AlertTriangle className="w-4 h-4 text-[#B91C1C]" />
           </div>
           <div className="font-display font-bold text-[30px] text-[#B91C1C] tabular-nums mt-2 leading-none">
             {summary.lateDays}
           </div>
           <div className="text-[12px] text-[#64748B] mt-2 tabular-nums">
-            After 8:15 AM threshold
+            After {officeLabels.graceCutoffLabel} threshold
           </div>
         </div>
 

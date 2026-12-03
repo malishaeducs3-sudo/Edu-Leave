@@ -1,4 +1,40 @@
-export type UserRole = 'employee' | 'team_lead' | 'hr';
+export type UserRole = 'employee' | 'team_lead' | 'hr' | 'control_panel';
+
+export type ControlPanelClearance = 'hr_admin' | 'manager';
+
+export interface OfficeHoursSettings {
+  startTime: string; // HH:mm 24h, e.g. '08:15'
+  endTime: string; // HH:mm 24h, e.g. '16:15'
+  graceCutoffTime: string; // HH:mm 24h, e.g. '08:15'
+  graceWindowStart: string; // HH:mm 24h, e.g. '08:00'
+  weeklyOffDay: 'Sunday' | 'Friday' | 'Saturday';
+}
+
+export interface WorkspaceStyleConfig {
+  brandName: string;
+  accentColor: string; // e.g. '#C49635'
+  primaryColor: string; // e.g. '#061A3A'
+  canvasBg: string; // e.g. '#FAF8F2'
+  cardCorner: 'sharp' | 'standard' | 'soft';
+  sidebarPosition: 'left' | 'right';
+}
+
+export interface WorkspaceStructureConfig {
+  showDashboardSection: boolean;
+  showPortfolioSection: boolean;
+  showLeaveSection: boolean;
+  showAttendanceSection: boolean;
+  showHolidaySection: boolean;
+  showNoticeTicker: boolean;
+  showWallBackdrop: boolean;
+  showTeamLeadPortal: boolean;
+  showHrPortal: boolean;
+}
+
+export interface WorkspaceConfig {
+  style: WorkspaceStyleConfig;
+  structure: WorkspaceStructureConfig;
+}
 
 export type NavTab = 'primary' | 'calendar';
 
