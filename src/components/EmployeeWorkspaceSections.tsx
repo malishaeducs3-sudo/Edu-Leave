@@ -87,7 +87,7 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
   onChangeIpNodes,
 }) => {
   const [selectedNotice, setSelectedNotice] = useState<NoticeItem | null>(null);
-  const [showIpPanel, setShowIpPanel] = useState(true);
+  const [showIpPanel, setShowIpPanel] = useState(false);
   const [focusedStationRequest, setFocusedStationRequest] = useState<{
     stationId: string;
     nonce: number;

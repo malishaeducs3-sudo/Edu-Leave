@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
+  Cctv,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -122,7 +123,128 @@ interface ArticulatedWalker {
 
 type OfficeScheduleMode = 'live' | 'active' | 'prayer' | 'lunch' | 'closing';
 type ResolvedOfficePhase = 'active' | 'prayer' | 'lunch' | 'closing';
-type ViewPovMode = 'overview' | 'room' | 'eye';
+type ViewPovMode = 'overview' | 'room' | 'eye' | 'cctv';
+
+interface CctvCameraSpec {
+  id: string;
+  roomLabel: string;
+  mountPos: [number, number, number];
+  mountYaw: number;
+  lensPos: [number, number, number];
+  lookAt: [number, number, number];
+  fov: number;
+}
+
+const CCTV_CAMERAS: CctvCameraSpec[] = [
+  {
+    id: 'cctv-it1',
+    roomLabel: 'IT Room 1',
+    mountPos: [-3.72, 0.8 + 1.76, -4.25],
+    mountYaw: -Math.PI * 0.72,
+    lensPos: [-3.82, 0.8 + 1.72, -4.35],
+    lookAt: [-6.8, 0.8 + 0.55, -6.5],
+    fov: 74,
+  },
+  {
+    id: 'cctv-it2',
+    roomLabel: 'IT Room 2',
+    mountPos: [0.35, 0.8 + 1.76, -5.88],
+    mountYaw: Math.PI * 0.96,
+    lensPos: [0.3, 0.8 + 1.72, -5.96],
+    lookAt: [-0.45, 0.8 + 0.55, -7.8],
+    fov: 78,
+  },
+  {
+    id: 'cctv-it3',
+    roomLabel: 'IT Room 3',
+    mountPos: [3.12, 0.8 + 1.76, -4.4],
+    mountYaw: Math.PI * 0.72,
+    lensPos: [3.22, 0.8 + 1.72, -4.5],
+    lookAt: [6.4, 0.8 + 0.55, -7.0],
+    fov: 74,
+  },
+  {
+    id: 'cctv-md',
+    roomLabel: 'MD Sir Room',
+    mountPos: [3.12, 0.8 + 1.76, -0.35],
+    mountYaw: Math.PI * 0.68,
+    lensPos: [3.22, 0.8 + 1.72, -0.45],
+    lookAt: [6.3, 0.8 + 0.55, -1.9],
+    fov: 70,
+  },
+  {
+    id: 'cctv-prayer',
+    roomLabel: 'Prayer Area',
+    mountPos: [2.88, 0.8 + 1.76, -0.35],
+    mountYaw: -Math.PI * 0.7,
+    lensPos: [2.75, 0.8 + 1.72, -0.45],
+    lookAt: [-0.8, 0.8 + 0.45, -2.85],
+    fov: 74,
+  },
+  {
+    id: 'cctv-reception',
+    roomLabel: 'Reception & Main Door',
+    mountPos: [-7.42, 1.98, -1.55],
+    mountYaw: Math.PI * 0.44,
+    lensPos: [-7.32, 1.94, -1.62],
+    lookAt: [-5.1, 0.72, -1.9],
+    fov: 74,
+  },
+  {
+    id: 'cctv-marketing',
+    roomLabel: 'Marketing Room',
+    mountPos: [-9.52, 1.76, 3.22],
+    mountYaw: -Math.PI * 0.76,
+    lensPos: [-9.62, 1.72, 3.1],
+    lookAt: [-10.9, 0.55, 0.55],
+    fov: 76,
+  },
+  {
+    id: 'cctv-meeting',
+    roomLabel: 'Meeting Room',
+    mountPos: [-7.92, 1.76, 5.55],
+    mountYaw: -Math.PI * 0.55,
+    lensPos: [-8.02, 1.72, 5.5],
+    lookAt: [-10.5, 0.55, 5.2],
+    fov: 74,
+  },
+  {
+    id: 'cctv-stoor',
+    roomLabel: 'Store Room',
+    mountPos: [-2.55, 1.76, 5.7],
+    mountYaw: 0.25,
+    lensPos: [-2.6, 1.72, 5.8],
+    lookAt: [-3.3, 0.55, 7.8],
+    fov: 72,
+  },
+  {
+    id: 'cctv-ovijit',
+    roomLabel: 'Ovijit Room',
+    mountPos: [1.65, 1.76, 9.1],
+    mountYaw: -Math.PI * 0.82,
+    lensPos: [1.55, 1.72, 8.98],
+    lookAt: [0.15, 0.5, 6.95],
+    fov: 72,
+  },
+  {
+    id: 'cctv-kitchen',
+    roomLabel: 'Kitchen',
+    mountPos: [4.55, 1.76, 5.7],
+    mountYaw: 0.22,
+    lensPos: [4.62, 1.72, 5.82],
+    lookAt: [5.65, 0.6, 9.0],
+    fov: 78,
+  },
+  {
+    id: 'cctv-video',
+    roomLabel: 'Video Editor Room',
+    mountPos: [7.12, 1.76, 0.45],
+    mountYaw: Math.PI * 0.22,
+    lensPos: [7.22, 1.72, 0.55],
+    lookAt: [8.35, 0.55, 3.25],
+    fov: 74,
+  },
+];
 type DirectoryTone = 'emerald' | 'amber' | 'violet' | 'rose' | 'sky' | 'slate';
 
 interface DirectoryPersonEntry {
@@ -383,6 +505,35 @@ function createSignageTexture(title: string, subtitle: string, maxAnisotropy: nu
     ctx.fillStyle = '#1E5B3A';
     ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(subtitle, 256, 118);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function createDoorSignTexture(
+  label: string,
+  accentHex: string,
+  maxAnisotropy: number
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#061A3A';
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(0, 0, 14, 64);
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(2, 2, 252, 60);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 23px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label.toUpperCase(), 134, 33);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1136,6 +1287,8 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const roomLabelRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const staffLabelRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const cctvLabelRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const khataLabelRef = useRef<HTMLDivElement | null>(null);
   const khataTextRef = useRef<HTMLSpanElement | null>(null);
   const fingerLabelRef = useRef<HTMLDivElement | null>(null);
@@ -1144,12 +1297,13 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
   const [activePreset, setActivePreset] = useState<OfficeCameraPresetId>('overview');
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
+  const [selectedCctvId, setSelectedCctvId] = useState<string | null>(null);
   const [hoveredStationId, setHoveredStationId] = useState<string | null>(null);
   const [povMode, setPovMode] = useState<ViewPovMode>('overview');
   const [povFollowing, setPovFollowing] = useState(true);
-  const [showDirectory, setShowDirectory] = useState(true);
+  const [showDirectory, setShowDirectory] = useState(false);
   const [personSearch, setPersonSearch] = useState('');
-  const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [dockCollapsed, setDockCollapsed] = useState(true);
   const [scheduleMode, setScheduleMode] = useState<OfficeScheduleMode>('live');
   const [dhakaClock, setDhakaClock] = useState(() => getDhakaClockInfo());
   const [phaseReplaySeed, setPhaseReplaySeed] = useState(0);
@@ -1248,6 +1402,11 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     [directoryEntries, selectedPersonId]
   );
 
+  const selectedCctvSpec = useMemo(
+    () => CCTV_CAMERAS.find((c) => c.id === selectedCctvId) || null,
+    [selectedCctvId]
+  );
+
   const selectedStation = useMemo(
     () => stations.find((s) => s.id === selectedStationId) || null,
     [stations, selectedStationId]
@@ -1267,6 +1426,8 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
   // Refs synced to Three.js render loop so React state never tears down WebGL
   const stationsRef = useRef<ResolvedDeskStation[]>(stations);
   stationsRef.current = stations;
+  const directoryEntriesRef = useRef<DirectoryPersonEntry[]>(directoryEntries);
+  directoryEntriesRef.current = directoryEntries;
   const ipByStationRef = useRef<Map<string, OfficeIpNode>>(ipByStationMap);
   ipByStationRef.current = ipByStationMap;
   const currentEmpIdRef = useRef<string>(currentEmployee.id);
@@ -1275,6 +1436,8 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
   selectedIdRef.current = selectedStationId;
   const selectedPersonIdRef = useRef<string | null>(selectedPersonId);
   selectedPersonIdRef.current = selectedPersonId;
+  const selectedCctvIdRef = useRef<string | null>(selectedCctvId);
+  selectedCctvIdRef.current = selectedCctvId;
   const povModeRef = useRef<ViewPovMode>(povMode);
   povModeRef.current = povMode;
   const povFollowingRef = useRef<boolean>(povFollowing);
@@ -1310,6 +1473,8 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
   >({});
   const eyeFovRef = useRef<number>(74);
   const eyeSnapNonceRef = useRef<number>(0);
+  const cctvFovRef = useRef<number>(74);
+  const cctvSnapNonceRef = useRef<number>(0);
 
   // Periodically sync throttled runtime status for Side Directory UI (4Hz, zero WebGL overhead)
   useEffect(() => {
@@ -1337,6 +1502,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     setActivePreset(presetId);
     setSelectedStationId(null);
     setSelectedPersonId(null);
+    setSelectedCctvId(null);
     setPovMode('overview');
     setPovFollowing(false);
     const found = OFFICE_CAMERA_PRESETS.find((p) => p.id === presetId) || OFFICE_CAMERA_PRESETS[0];
@@ -1347,10 +1513,30 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     };
   };
 
+  const handleSelectCctv = (cctvId: string) => {
+    const camSpec = CCTV_CAMERAS.find((c) => c.id === cctvId);
+    if (!camSpec) return;
+    setSelectedCctvId(camSpec.id);
+    setSelectedPersonId(null);
+    setSelectedStationId(null);
+    setPovMode('cctv');
+    setPovFollowing(false);
+    cctvFovRef.current = camSpec.fov;
+    cctvSnapNonceRef.current += 1;
+    cameraGoalRef.current.active = false;
+  };
+
+  const handleStepCctv = (dir: -1 | 1) => {
+    const curIdx = selectedCctvId ? CCTV_CAMERAS.findIndex((c) => c.id === selectedCctvId) : 0;
+    const nextIdx = (curIdx + dir + CCTV_CAMERAS.length) % CCTV_CAMERAS.length;
+    handleSelectCctv(CCTV_CAMERAS[nextIdx].id);
+  };
+
   const handleSelectDirectoryPerson = (
     entry: DirectoryPersonEntry,
     requestedPov: ViewPovMode = 'eye'
   ) => {
+    setSelectedCctvId(null);
     setSelectedPersonId(entry.id);
     setSelectedStationId(entry.stationId || null);
     setPovMode(requestedPov);
@@ -1411,6 +1597,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
   };
 
   const handleFocusStation = (station: ResolvedDeskStation) => {
+    setSelectedCctvId(null);
     const matchedEntry = directoryEntries.find((d) => d.stationId === station.id);
     if (matchedEntry) {
       handleSelectDirectoryPerson(matchedEntry, 'eye');
@@ -1521,19 +1708,42 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         }
         return;
       }
+      if (povModeRef.current === 'cctv') {
+        const cid = selectedCctvIdRef.current;
+        const cSpec = cid ? CCTV_CAMERAS.find((c) => c.id === cid) : undefined;
+        if (cSpec) {
+          const offset = camera.position.clone().sub(controls.target);
+          if (offset.lengthSq() < 1e-6) {
+            offset.set(0, 0.25, 0.25);
+          }
+          offset.normalize().multiplyScalar(0.025);
+          controls.target.set(...cSpec.lensPos);
+          camera.position.copy(controls.target).add(offset);
+          controls.update();
+        }
+        return;
+      }
       povFollowingRef.current = false;
       setPovFollowing(false);
     };
     controls.addEventListener('start', onControlStart);
 
     const handleEyeWheelZoom = (e: WheelEvent) => {
-      if (povModeRef.current !== 'eye') return;
-      e.preventDefault();
-      eyeFovRef.current = THREE.MathUtils.clamp(
-        eyeFovRef.current + Math.sign(e.deltaY) * 4,
-        46,
-        88
-      );
+      if (povModeRef.current === 'eye') {
+        e.preventDefault();
+        eyeFovRef.current = THREE.MathUtils.clamp(
+          eyeFovRef.current + Math.sign(e.deltaY) * 4,
+          46,
+          88
+        );
+      } else if (povModeRef.current === 'cctv') {
+        e.preventDefault();
+        cctvFovRef.current = THREE.MathUtils.clamp(
+          cctvFovRef.current + Math.sign(e.deltaY) * 4,
+          38,
+          88
+        );
+      }
     };
     renderer.domElement.addEventListener('wheel', handleEyeWheelZoom, { passive: false });
 
@@ -1563,11 +1773,11 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     // Subtle localized warm ceiling pools over IT Rooms 1/2/3, Marketing & Video Editor (turn OFF at 4:15 PM)
     const officeCeilingLights: THREE.PointLight[] = [];
     [
-      [-9.1, UPPER_Y + 2.9, -5.9],
-      [-0.3, UPPER_Y + 2.9, -7.75],
-      [8.6, UPPER_Y + 2.9, -6.8],
-      [-10.6, 2.2, 0.4],
-      [10.8, 2.2, 2.9],
+      [-6.5, UPPER_Y + 2.9, -5.9],
+      [-0.3, UPPER_Y + 2.9, -7.4],
+      [6.0, UPPER_Y + 2.9, -6.8],
+      [-10.8, 2.2, 1.125],
+      [8.2, 2.2, 2.9],
     ].forEach(([lx, ly, lz]) => {
       const roomLight = new THREE.PointLight(0xfffbeb, 1.8, 10.5, 1.5);
       roomLight.position.set(lx, ly, lz);
@@ -1577,11 +1787,11 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
 
     // Evening lamp at Reception Khata & green biometric pulse light at Main Exit Door
     const receptionNightLight = new THREE.PointLight(0xfde68a, 0.0, 6.5, 1.5);
-    receptionNightLight.position.set(-2.2, 2.1, 2.55);
+    receptionNightLight.position.set(-5.25, 2.1, -2.05);
     scene.add(receptionNightLight);
 
     const fingerPulseLight = new THREE.PointLight(0x34d399, 0.0, 4.2, 1.6);
-    fingerPulseLight.position.set(-4.85, UPPER_Y + 1.35, -3.55);
+    fingerPulseLight.position.set(-8.8, 1.35, -2.55);
     scene.add(fingerPulseLight);
 
     // Procedural PBR Textures
@@ -1689,19 +1899,29 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     groundPlate.receiveShadow = true;
     scene.add(groundPlate);
 
-    const lowerMainFloor = new THREE.Mesh(track(new THREE.PlaneGeometry(24, 12.0)), mainFloorMat);
+    const lowerMainFloor = new THREE.Mesh(track(new THREE.PlaneGeometry(18.8, 12.0)), mainFloorMat);
     lowerMainFloor.rotation.x = -Math.PI / 2;
     lowerMainFloor.position.set(0, 0, 3.2);
     lowerMainFloor.receiveShadow = true;
     scene.add(lowerMainFloor);
 
-    // South Back Pocket Walkway + Kitchen South Wing (X: -1.2..+12.0, Z: +9.2..+10.8)
+    // Outward West Wing Floor Extension (Marketing, Meeting & Washroom 2: X: -12.2..-9.4, Z: -1.35..+9.2)
+    const marketingWingFloor = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(2.8, 10.55)),
+      mainFloorMat
+    );
+    marketingWingFloor.rotation.x = -Math.PI / 2;
+    marketingWingFloor.position.set(-10.8, 0.001, 3.925);
+    marketingWingFloor.receiveShadow = true;
+    scene.add(marketingWingFloor);
+
+    // South Back Pocket Walkway + Kitchen South Wing (X: -1.4..+9.4, Z: +9.2..+10.8)
     const pocketKitchenFloor = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(13.2, 1.6)),
+      track(new THREE.PlaneGeometry(10.8, 1.6)),
       mainFloorMat
     );
     pocketKitchenFloor.rotation.x = -Math.PI / 2;
-    pocketKitchenFloor.position.set(5.4, 0.002, 10.0);
+    pocketKitchenFloor.position.set(4.0, 0.002, 10.0);
     pocketKitchenFloor.receiveShadow = true;
     scene.add(pocketKitchenFloor);
 
@@ -1724,12 +1944,12 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       }
     };
 
-    addUpperSlab(-9.1, -9.8, 5.8, 1.6);   // Belkuni 1 (Top-Left)
-    addUpperSlab(-9.1, -5.9, 5.8, 6.2);   // IT Room 1 + NW Washroom 1
-    addUpperSlab(-0.3, -7.75, 11.8, 2.5); // IT Room 2
-    addUpperSlab(-0.3, -3.15, 11.8, 6.7); // Upper part Mezzanine & Prayer Area
-    addUpperSlab(8.6, -10.1, 6.0, 1.6);   // Belkuni 2 (Top-Right)
-    addUpperSlab(8.6, -4.55, 6.0, 9.5);   // IT Room 3 + MD Sir Room (equal width 6.0m)
+    addUpperSlab(-6.5, -9.8, 5.8, 1.6);   // Belkuni 1 (Top-Left)
+    addUpperSlab(-6.5, -5.9, 5.8, 6.2);   // IT Room 1 + NW Washroom 1
+    addUpperSlab(-0.3, -7.4, 6.6, 3.2);   // IT Room 2 (Compact U-Shape)
+    addUpperSlab(-0.3, -2.8, 6.6, 6.0);   // Upper part Mezzanine & Prayer Area
+    addUpperSlab(6.0, -10.1, 6.0, 1.6);   // Belkuni 2 (Top-Right)
+    addUpperSlab(6.0, -4.55, 6.0, 9.5);   // IT Room 3 + MD Sir Room (equal width 6.0m)
 
     // Helper: Fitted Royal Blue Woven Madur Mat on any floor level
     const addBlueMadurMat = (x: number, y: number, z: number, w: number, d: number) => {
@@ -1743,26 +1963,28 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     };
 
     // Royal Blue Madur Laid Across Upper & Lower Rooms
-    addBlueMadurMat(-9.1, UPPER_Y, -6.65, 5.35, 4.35);  // IT Room 1
-    addBlueMadurMat(-0.3, UPPER_Y, -7.75, 11.2, 2.15);  // IT Room 2
-    addBlueMadurMat(8.6, UPPER_Y, -6.8, 5.55, 4.55);    // IT Room 3
-    addBlueMadurMat(8.6, UPPER_Y, -2.05, 5.55, 4.05);   // MD Sir Room
-    addBlueMadurMat(-0.3, UPPER_Y, -3.15, 10.9, 6.1);   // Upper part Mezzanine
-    addBlueMadurMat(-10.6, 0, 0.4, 2.45, 5.95);         // Marketing Room
-    addBlueMadurMat(-9.8, 0, 5.25, 3.95, 2.95);         // Meeting Room
-    addBlueMadurMat(-4.4, 0, 7.4, 5.95, 3.2);           // Store Room
-    addBlueMadurMat(1.8, 0, 7.4, 5.55, 3.2);            // Ovijit Room
-    addBlueMadurMat(8.4, 0, 8.2, 6.75, 4.8);            // Kitchen (large)
-    addBlueMadurMat(10.8, 0, 2.9, 2.05, 5.0);           // Video Editor Room
-    addBlueMadurMat(0.2, 0, 2.85, 16.5, 4.9);           // Lower part Hall & Reception
+    addBlueMadurMat(-6.5, UPPER_Y, -6.65, 5.35, 4.35);  // IT Room 1
+    addBlueMadurMat(-0.3, UPPER_Y, -7.4, 6.1, 2.85);    // IT Room 2
+    addBlueMadurMat(6.0, UPPER_Y, -6.8, 5.55, 4.55);    // IT Room 3
+    addBlueMadurMat(6.0, UPPER_Y, -2.05, 5.55, 4.05);   // MD Sir Room
+    addBlueMadurMat(-0.3, UPPER_Y, -2.8, 6.0, 5.45);    // Upper part Mezzanine
+    addBlueMadurMat(-10.8, 0, 1.125, 2.45, 4.55);       // Marketing Room (Outward West Wing)
+    addBlueMadurMat(-10.0, 0, 5.25, 3.95, 2.95);        // Meeting Room (Outward West Wing)
+    addBlueMadurMat(-6.45, 0, 6.45, 2.45, 5.1);         // Lower Hall West Alcove (Outside Meeting/Washroom)
+    addBlueMadurMat(-3.2, 0, 7.4, 3.2, 3.2);            // Store Room
+    addBlueMadurMat(0.4, 0, 7.4, 3.2, 3.2);             // Ovijit Room
+    addBlueMadurMat(5.8, 0, 8.2, 6.75, 4.8);            // Kitchen (large)
+    addBlueMadurMat(8.2, 0, 2.9, 2.05, 5.0);            // Video Editor Room
+    addBlueMadurMat(-0.4, 0, 2.75, 12.4, 5.1);          // Lower part Hall
+    addBlueMadurMat(-6.7, 0, -1.9, 4.8, 1.45);          // Main Door & Reception Foyer
 
-    // Blue Woven Namaz / Prayer Carpet centered in Upper Part (-0.3, -3.2)
+    // Blue Woven Namaz / Prayer Carpet centered in Upper Part (-0.3, -2.85)
     const prayerTex = track(createPrayerCarpetTexture(maxAnisotropy));
     const prayerMat = track(
       new THREE.MeshStandardMaterial({ map: prayerTex, roughness: 0.88, metalness: 0.02 })
     );
-    const prayerCarpet = new THREE.Mesh(track(new THREE.BoxGeometry(4.2, 0.022, 2.3)), prayerMat);
-    prayerCarpet.position.set(-0.3, UPPER_Y + 0.025, -3.2);
+    const prayerCarpet = new THREE.Mesh(track(new THREE.BoxGeometry(3.8, 0.022, 2.3)), prayerMat);
+    prayerCarpet.position.set(-0.3, UPPER_Y + 0.025, -2.85);
     prayerCarpet.receiveShadow = true;
     scene.add(prayerCarpet);
 
@@ -1812,56 +2034,62 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       scene.add(grp);
     };
 
-    // --- COMPLETE ARCHITECTURAL WALLS MATCHING BLUEPRINT (image_822f03be.png) ---
-    // 1) North Outer Walls & Two Balconies (Belkuni 1 & Belkuni 2)
-    // IT1 North Wall at Z=-9.0 with Belkuni-1 door gap X:-10.8..-9.7
-    addWall(-11.4, -9.0, 1.2, 0.16, 1.72, false, UPPER_Y);
-    addWall(-7.95, -9.0, 3.5, 0.16, 1.72, false, UPPER_Y);
-    // IT2 North Exterior Wall at Z=-9.0 (X:-6.2..+5.6)
-    addWall(-0.3, -9.0, 11.8, 0.16, 1.72, false, UPPER_Y);
-    // IT3 North Wall at Z=-9.3 with Belkuni-2 door gap X:+8.05..+9.15
-    addWall(6.825, -9.3, 2.45, 0.16, 1.72, false, UPPER_Y);
-    addWall(10.375, -9.3, 2.45, 0.16, 1.72, false, UPPER_Y);
+    // --- COMPLETE ARCHITECTURAL WALLS MATCHING COMPACT FLOOR PLAN ---
+    // 1) North Outer Walls, Windows & Two Balconies (Belkuni 1 & Belkuni 2)
+    // IT1 North Wall at Z=-9.0 with Belkuni-1 door gap X:-7.2..-6.1
+    addWall(-8.3, -9.0, 2.2, 0.16, 1.72, false, UPPER_Y);
+    addWall(-4.85, -9.0, 2.5, 0.16, 1.72, false, UPPER_Y);
+    // IT2 North Exterior Wall at Z=-9.0 with panoramic "window" (X: -1.6..+1.0)
+    addWall(-2.6, -9.0, 2.0, 0.16, 1.72, false, UPPER_Y);
+    addWall(-0.3, -9.0, 2.6, 0.16, 1.72, true, UPPER_Y);  // IT2 North Window
+    addWall(2.0, -9.0, 2.0, 0.16, 1.72, false, UPPER_Y);
+    // IT3 North Wall at Z=-9.3 with Belkuni-2 door gap X:+5.45..+6.55
+    addWall(4.225, -9.3, 2.45, 0.16, 1.72, false, UPPER_Y);
+    addWall(7.775, -9.3, 2.45, 0.16, 1.72, false, UPPER_Y);
 
-    // 2) West Perimeter Wall (X = -12.0)
-    addWall(-12.0, -5.9, 0.16, 6.2, 1.72, false, UPPER_Y); // IT1 West
-    addWall(-12.0, 3.2, 0.16, 12.0, 1.72, false, 0);      // Marketing, Meeting & Washroom 2 West
+    // 2) West Perimeter Wall: IT1 (X=-9.4), Main Door gap (Z:-2.75..-1.45), Outward Marketing/Meeting/Washroom 2 West (X=-12.2)
+    addWall(-9.4, -7.175, 0.16, 3.65, 1.72, false, UPPER_Y);
+    addWall(-9.4, -4.9, 0.16, 0.9, 1.72, true, UPPER_Y);   // IT1 West Window beside Soumik
+    addWall(-9.4, -3.6, 0.16, 1.7, 1.72, false, UPPER_Y);
+    // Main Door opening at X=-9.4, Z:-2.75..-1.45 (Lower Level Y=0)
+    addWall(-12.2, 3.925, 0.16, 10.55, 1.72, false, 0);  // Outward West Wing outer wall
 
     // 3) East Perimeter Walls
-    addWall(11.6, -4.55, 0.16, 9.5, 1.72, false, UPPER_Y); // IT3 + MD Sir East (X=+11.6)
-    addWall(11.8, 0.2, 0.4, 0.14, 1.65, false, 0);         // Step from MD Sir East to Video Editor
-    addWall(12.0, 5.5, 0.16, 10.6, 1.72, false, 0);        // Video Editor & Kitchen East (X=+12.0)
+    addWall(9.0, -4.55, 0.16, 9.5, 1.72, false, UPPER_Y); // IT3 + MD Sir East (X=+9.0)
+    addWall(9.2, 0.2, 0.4, 0.14, 1.65, false, 0);         // Step from MD Sir East to Video Editor
+    addWall(9.4, 5.5, 0.16, 10.6, 1.72, false, 0);        // Video Editor & Kitchen East (X=+9.4)
 
-    // 4) South Perimeter Walls (Meeting, Washroom 2, Store, Ovijit Room, Pocket & Kitchen)
-    addWall(-9.8, 9.2, 4.4, 0.16, 1.72, false, 0);  // Washroom 2 South
-    addWall(-4.4, 9.2, 6.4, 0.16, 1.72, false, 0);  // Store Room South
-    // Ovijit Room South Wall at Z=+9.2 with door at X:+2.6..+3.8
-    addWall(0.7, 9.2, 3.8, 0.16, 1.65, false, 0);
-    addWall(4.3, 9.2, 1.0, 0.16, 1.65, false, 0);
-    // South Pocket Enclosure & Kitchen South Wall at Z=+10.8
-    addWall(-1.2, 10.0, 0.14, 1.6, 1.45, false, 0);
-    addWall(5.4, 10.8, 13.2, 0.16, 1.65, false, 0);
+    // 4) South Perimeter Walls (Washroom 2 + Lower Alcove, Store, Ovijit Room, Pocket & Kitchen)
+    addWall(-8.6, 9.2, 7.2, 0.16, 1.72, false, 0);  // Washroom 2 South + Lower Alcove (X:-12.2..-5.0)
+    addWall(-3.2, 9.2, 3.6, 0.16, 1.72, false, 0);  // Store Room South
+    addWall(-0.4, 9.2, 2.0, 0.16, 1.65, false, 0);  // Ovijit Room South West
+    addWall(1.95, 9.2, 0.5, 0.16, 1.65, false, 0);  // Ovijit Room South East (door at X:+0.6..+1.7)
+    addWall(-1.4, 10.0, 0.14, 1.6, 1.45, false, 0); // South Pocket Enclosure West
+    addWall(4.0, 10.8, 10.8, 0.16, 1.65, false, 0); // South Pocket + Kitchen South
 
-    // 5) Upper Room Partitions (IT1, Washroom 1, Entry Door Alcove, IT2, IT3, MD Sir Room)
-    // Between IT1 & IT2 / Upper Part at X=-6.2 (Z:-9.0..-2.8)
-    addWall(-6.2, -5.9, 0.14, 6.2, 1.7, false, UPPER_Y);
-    // Washroom 1 inside SW corner of IT1 (X:-12..-8.6, Z:-4.2..-2.8; door at Z=-4.2, X:-9.6..-8.8)
-    addWall(-10.8, -4.2, 2.4, 0.14, 1.65, false, UPPER_Y);
-    addWall(-8.7, -4.2, 0.2, 0.14, 1.65, false, UPPER_Y);
-    addWall(-8.6, -3.5, 0.14, 1.4, 1.65, false, UPPER_Y);
-    // IT1 South Wall at Z=-2.8 (doorway to Upper part at X:-8.2..-7.0)
-    addWall(-10.1, -2.8, 3.8, 0.14, 1.7, false, UPPER_Y);
-    addWall(-6.6, -2.8, 0.8, 0.14, 1.7, false, UPPER_Y);
+    // 5) Upper Room Partitions (IT1, Washroom 1, E-Waste Hardware Storage, IT2, IT3, MD Sir Room)
+    // IT1 East Wall at X=-3.6 with East Door right below Esrafil at Z:-5.35..-4.25
+    addWall(-3.6, -7.175, 0.14, 3.65, 1.7, false, UPPER_Y);
+    addWall(-3.6, -3.525, 0.14, 1.45, 1.7, false, UPPER_Y);
+    // Bottom strip inside IT1 (Z:-4.2..-2.8): Washroom (X:-9.4..-6.0), Vestibule + Washroom Door (X:-6.0..-4.75), Broken PC Storage ("khali jaiga", X:-4.75..-3.6)
+    addWall(-7.7, -4.2, 3.4, 0.14, 1.65, false, UPPER_Y);  // Washroom North wall
+    addWall(-4.175, -4.2, 1.15, 0.14, 1.65, false, UPPER_Y); // Khali jaiga storage North wall
+    // Washroom East wall at X=-6.0 with Washroom Door opening at Z:-3.95..-3.15
+    addWall(-6.0, -4.075, 0.14, 0.25, 1.65, false, UPPER_Y);
+    addWall(-6.0, -2.975, 0.14, 0.35, 1.65, false, UPPER_Y);
+    // Partition nib separating Vestibule & Broken Hardware Storage at X=-4.75 (open door gap Z:-4.05..-3.25)
+    addWall(-4.75, -3.025, 0.14, 0.45, 1.65, false, UPPER_Y);
+    // IT1 South Wall at Z=-2.8: Completely SOLID wall across X:-9.4..-3.6 (no stairs/doorway)
+    addWall(-6.5, -2.8, 5.8, 0.14, 1.7 + UPPER_Y, false, 0);
+    // Solid dividing wall behind Reception along Upper Terrace West edge (X=-3.6, Z:-2.8..+0.2)
+    addWall(-3.6, -1.3, 0.14, 3.0, 1.7 + UPPER_Y, false, 0);
 
-    // Vertical Entry/Exit Door Vestibule outside IT1 SE corner (X:-6.2..-5.2, Z:-4.3..-2.8)
-    addWall(-5.7, -4.3, 1.0, 0.14, 1.72, false, UPPER_Y);
-    addWall(-5.7, -2.8, 1.0, 0.14, 1.72, false, UPPER_Y);
-    // East edge of Vestibule (X=-5.2) has the Carved Teak Main Exit Double Door (Z:-4.15..-2.95)
+    // MAIN EXIT / ENTRANCE DOOR Vestibule right below Washroom 1 (X:-9.4..-7.2, Z:-2.75..-1.35, Y=0)
     const doorStep = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.45, 0.06, 1.15)),
+      track(new THREE.BoxGeometry(0.45, 0.06, 1.24)),
       track(new THREE.MeshStandardMaterial({ color: 0xc49635, roughness: 0.4, metalness: 0.35 }))
     );
-    doorStep.position.set(-5.02, UPPER_Y + 0.03, -3.55);
+    doorStep.position.set(-9.58, 0.03, -2.08);
     scene.add(doorStep);
 
     const teakWoodMat = track(
@@ -1870,8 +2098,8 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     const teakTrimMat = track(
       new THREE.MeshStandardMaterial({ color: 0x5c3a1a, roughness: 0.56, metalness: 0.08 })
     );
-    const mainDoorLintel = new THREE.Mesh(track(new THREE.BoxGeometry(0.2, 0.16, 1.24)), teakTrimMat);
-    mainDoorLintel.position.set(-5.2, UPPER_Y + 1.74, -3.55);
+    const mainDoorLintel = new THREE.Mesh(track(new THREE.BoxGeometry(0.2, 0.16, 1.32)), teakTrimMat);
+    mainDoorLintel.position.set(-9.4, 1.74, -2.08);
     scene.add(mainDoorLintel);
     const exitSignMesh = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.05, 0.16, 0.34)),
@@ -1884,17 +2112,17 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         })
       )
     );
-    exitSignMesh.position.set(-5.12, UPPER_Y + 1.9, -3.55);
+    exitSignMesh.position.set(-9.3, 1.9, -2.08);
     scene.add(exitSignMesh);
 
     [
-      { hingeZ: -4.12, spanZ: 0.54, angle: -0.25 },
-      { hingeZ: -2.98, spanZ: -0.54, angle: 1.18 },
+      { hingeZ: -2.68, spanZ: 0.58, angle: 0.25 },
+      { hingeZ: -1.48, spanZ: -0.58, angle: -1.18 },
     ].forEach((leaf) => {
       const dGrp = new THREE.Group();
-      dGrp.position.set(-5.2, UPPER_Y, leaf.hingeZ);
+      dGrp.position.set(-9.4, 0, leaf.hingeZ);
       dGrp.rotation.y = leaf.angle;
-      const panel = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 1.66, 0.52)), teakWoodMat);
+      const panel = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 1.66, 0.56)), teakWoodMat);
       panel.position.set(0, 0.83, leaf.spanZ / 2);
       panel.castShadow = true;
       dGrp.add(panel);
@@ -1910,51 +2138,46 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       scene.add(dGrp);
     });
 
-    // IT Room 2 South Glass Wall (Z = -6.5, door gap X:-0.9..+0.3)
-    addWall(-3.55, -6.5, 5.3, 0.14, 1.65, true, UPPER_Y);
-    addWall(2.95, -6.5, 5.3, 0.14, 1.65, true, UPPER_Y);
+    // IT Room 2 South Glass Wall (Z = -5.8, door gap X:-0.9..+0.3)
+    addWall(-2.25, -5.8, 2.7, 0.14, 1.65, true, UPPER_Y);
+    addWall(1.65, -5.8, 2.7, 0.14, 1.65, true, UPPER_Y);
 
-    // IT Room 3 & MD Sir Room Partitions (West wall X=+5.6)
-    // Shared Wall between IT3 & MD Sir at Z=-4.3
-    addWall(8.6, -4.3, 6.0, 0.14, 1.68, false, UPPER_Y);
-    // IT3 West wall (Z:-9.3..-4.3) with door at Z:-5.5..-4.5
-    addWall(5.6, -7.4, 0.14, 3.8, 1.68, true, UPPER_Y);
-    addWall(5.6, -4.4, 0.14, 0.2, 1.68, true, UPPER_Y);
-    // MD Sir West wall (Z:-4.3..+0.2) with door at Z:-1.35..-0.35
-    addWall(5.6, -2.825, 0.14, 2.95, 1.68, true, UPPER_Y);
-    addWall(5.6, -0.075, 0.14, 0.55, 1.68, true, UPPER_Y);
-    // MD Sir South Wall at Z=+0.2 (full height from Lower 0 up to Upper cap so sofa & scroll mount on it)
-    addWall(8.6, 0.2, 6.0, 0.16, 1.68 + UPPER_Y, false, 0);
+    // IT Room 3 & MD Sir Room Partitions (West wall X=+3.0)
+    addWall(6.0, -4.3, 6.0, 0.14, 1.68, false, UPPER_Y);
+    addWall(3.0, -7.4, 0.14, 3.8, 1.68, true, UPPER_Y);
+    addWall(3.0, -4.4, 0.14, 0.2, 1.68, true, UPPER_Y);
+    addWall(3.0, -2.825, 0.14, 2.95, 1.68, true, UPPER_Y);
+    addWall(3.0, -0.075, 0.14, 0.55, 1.68, true, UPPER_Y);
+    addWall(6.0, 0.2, 6.0, 0.16, 1.68 + UPPER_Y, false, 0);
 
-    // 6) Lower Left Partitions (Marketing, Meeting & Washroom 2)
-    addWall(-10.6, -2.8, 2.8, 0.14, 1.72, false, 0); // Marketing North Wall (step to IT1)
-    // Marketing East Glass Wall at X=-9.2 (door at Z:+1.8..+2.9)
-    addWall(-9.2, -0.5, 0.14, 4.6, 1.65, true, 0);
-    addWall(-9.2, 3.25, 0.14, 0.7, 1.65, true, 0);
-    // Marketing <-> Meeting divider at Z=+3.6
-    addWall(-10.6, 3.6, 2.8, 0.14, 1.65, false, 0);
-    addWall(-8.4, 3.6, 1.6, 0.14, 1.65, false, 0);
-    // Meeting <-> Washroom 2 divider at Z=+6.9
-    addWall(-9.8, 6.9, 4.4, 0.14, 1.65, false, 0);
-    // Meeting & Washroom 2 East Wall at X=-7.6 (Meeting door Z:+4.5..+5.6, Washroom 2 door Z:+7.55..+8.55)
-    addWall(-7.6, 4.05, 0.14, 0.9, 1.65, false, 0);
-    addWall(-7.6, 6.575, 0.14, 1.95, 1.65, false, 0);
-    addWall(-7.6, 8.875, 0.14, 0.65, 1.65, false, 0);
+    // 6) Lower Outward West Wing Partitions (Marketing X:-12.2..-9.4, Meeting & Washroom 2 X:-12.2..-7.8)
+    addWall(-10.8, -1.35, 2.8, 0.14, 1.68, false, 0); // Marketing North Wall (outside Main Door)
+    // Marketing East Glass Wall at X=-9.4 (door at Z:+2.15..+3.25)
+    addWall(-9.4, 0.365, 0.14, 3.57, 1.65, true, 0);
+    addWall(-9.4, 3.425, 0.14, 0.35, 1.65, true, 0);
+    // Marketing <-> Meeting & Meeting North divider at Z=+3.6 (X:-12.2..-7.8)
+    addWall(-10.0, 3.6, 4.4, 0.14, 1.65, false, 0);
+    // Meeting <-> Washroom 2 divider at Z=+6.9 (X:-12.2..-7.8)
+    addWall(-10.0, 6.9, 4.4, 0.14, 1.65, false, 0);
+    // Meeting & Washroom 2 East Wall at X=-7.8 (Meeting door Z:+4.5..+5.6, Washroom 2 door Z:+7.55..+8.55)
+    addWall(-7.8, 4.05, 0.14, 0.9, 1.65, false, 0);
+    addWall(-7.8, 6.575, 0.14, 1.95, 1.65, false, 0);
+    addWall(-7.8, 8.875, 0.14, 0.65, 1.65, false, 0);
 
     // 7) Lower Bottom Rooms: Store Room, Ovijit Room & Enlarged Kitchen (Z=+5.6..+10.8)
-    // Store Room North Wall at Z=+5.6 (door at X:-5.4..-4.2)
-    addWall(-6.5, 5.6, 2.2, 0.14, 1.65, false, 0);
-    addWall(-2.7, 5.6, 3.0, 0.14, 1.65, false, 0);
-    // Store Room <-> Ovijit Room divider at X=-1.2
-    addWall(-1.2, 7.4, 0.14, 3.6, 1.65, false, 0);
+    // Store Room North Wall at Z=+5.6 (door at X:-3.7..-2.5)
+    addWall(-4.35, 5.6, 1.3, 0.14, 1.65, false, 0);
+    addWall(-1.95, 5.6, 1.1, 0.14, 1.65, false, 0);
+    // Store Room <-> Ovijit Room divider at X=-1.4
+    addWall(-1.4, 7.4, 0.14, 3.6, 1.65, false, 0);
     // Ovijit Room North Wall at Z=+5.6 (solid — door is on South wall leading to Kitchen pocket)
-    addWall(1.8, 5.6, 6.0, 0.14, 1.65, false, 0);
-    // Divider between Ovijit Room & Kitchen at X=+4.8 with "kitchen inside pocket door" at Z:+9.5..+10.5
-    addWall(4.8, 7.55, 0.14, 3.9, 1.65, false, 0);
-    addWall(4.8, 10.65, 0.14, 0.3, 1.65, false, 0);
-    // Kitchen North Wall at Z=+5.6 with wide main door at X:+7.1..+8.4
-    addWall(5.95, 5.6, 2.3, 0.14, 1.65, false, 0);
-    addWall(10.2, 5.6, 3.6, 0.14, 1.65, false, 0);
+    addWall(0.4, 5.6, 3.6, 0.14, 1.65, false, 0);
+    // Divider between Ovijit Room & Kitchen at X=+2.2 with "kitchen inside pocket door" at Z:+9.5..+10.5
+    addWall(2.2, 7.55, 0.14, 3.9, 1.65, false, 0);
+    addWall(2.2, 10.65, 0.14, 0.3, 1.65, false, 0);
+    // Kitchen North Wall at Z=+5.6 with wide main door at X:+4.5..+5.8
+    addWall(3.35, 5.6, 2.3, 0.14, 1.65, false, 0);
+    addWall(7.6, 5.6, 3.6, 0.14, 1.65, false, 0);
 
     // Procedural Textures for Photo-Accurate Interiors
     const stripedGlassTex = track(createStripedFrostedGlassTexture(maxAnisotropy));
@@ -1983,41 +2206,41 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     const redFuTex = track(createRedFuCircleTexture(maxAnisotropy));
     const groupPhotoTex = track(createGroupPhotoStripTexture(maxAnisotropy));
 
-    // --- VIDEO EDITOR ROOM (East Lower: X=+9.6..+12.0, Z:+0.2..+5.6) ---
-    // West partition along X=+9.6:
+    // --- VIDEO EDITOR ROOM (East Lower: X=+7.0..+9.4, Z:+0.2..+5.6) ---
+    // West partition along X=+7.0:
     // 1) South half wood-paneled "MALISHA GROUP ONE-STOP SERVICE IN CHINA" (Z: +2.6..+5.6)
-    addWall(9.6, 4.1, 0.14, 3.0, 1.72, false, 0);
+    addWall(7.0, 4.1, 0.14, 3.0, 1.72, false, 0);
     const woodOneStopPanel = new THREE.Mesh(
       track(new THREE.PlaneGeometry(2.9, 1.65)),
       track(new THREE.MeshStandardMaterial({ map: woodOneStopTex, roughness: 0.55 }))
     );
     woodOneStopPanel.rotation.y = -Math.PI / 2;
-    woodOneStopPanel.position.set(9.51, 0.88, 4.1);
+    woodOneStopPanel.position.set(6.91, 0.88, 4.1);
     scene.add(woodOneStopPanel);
 
     // 2) Horizontal-striped frosted glass partition & open sliding door (Z: +0.2..+2.6)
     const vidBaseRail = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.08, 1.25)), aluminumMat);
-    vidBaseRail.position.set(9.6, 0.04, 2.025);
+    vidBaseRail.position.set(7.0, 0.04, 2.025);
     scene.add(vidBaseRail);
     const vidGlassWall = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.035, 1.56, 1.22)),
       stripedGlassMat
     );
-    vidGlassWall.position.set(9.6, 0.84, 2.025);
+    vidGlassWall.position.set(7.0, 0.84, 2.025);
     scene.add(vidGlassWall);
     const vidTopRail = new THREE.Mesh(track(new THREE.BoxGeometry(0.11, 0.07, 2.4)), aluminumMat);
-    vidTopRail.position.set(9.6, 1.64, 1.4);
+    vidTopRail.position.set(7.0, 1.64, 1.4);
     scene.add(vidTopRail);
     [0.24, 1.38, 2.6].forEach((mz) => {
       const mPost = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 1.66, 0.06)), aluminumMat);
-      mPost.position.set(9.6, 0.83, mz);
+      mPost.position.set(7.0, 0.83, mz);
       scene.add(mPost);
     });
     const vidOpenDoorLeaf = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.035, 1.56, 0.65)),
       stripedGlassMat
     );
-    vidOpenDoorLeaf.position.set(9.54, 0.84, 1.72);
+    vidOpenDoorLeaf.position.set(6.94, 0.84, 1.72);
     scene.add(vidOpenDoorLeaf);
 
     const authBoard = new THREE.Mesh(
@@ -2025,12 +2248,12 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       track(new THREE.MeshStandardMaterial({ map: authLettersTex, roughness: 0.42 }))
     );
     authBoard.rotation.y = -Math.PI / 2;
-    authBoard.position.set(9.52, 1.94, 1.4);
+    authBoard.position.set(6.92, 1.94, 1.4);
     scene.add(authBoard);
 
     // Tall wooden wardrobe inside South end of Video Editor Room
     const vidWardrobe = new THREE.Mesh(track(new THREE.BoxGeometry(0.6, 1.52, 0.8)), teakWoodMat);
-    vidWardrobe.position.set(11.55, 0.76, 5.05);
+    vidWardrobe.position.set(8.95, 0.76, 5.05);
     vidWardrobe.castShadow = true;
     scene.add(vidWardrobe);
 
@@ -2039,7 +2262,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       track(new THREE.BoxGeometry(1.55, 1.62, 0.06)),
       track(new THREE.MeshStandardMaterial({ map: turfWallTex, roughness: 0.92 }))
     );
-    turfBacking.position.set(10.8, 0.84, 0.34);
+    turfBacking.position.set(8.2, 0.84, 0.34);
     scene.add(turfBacking);
     const logoMedallion = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.35, 0.35, 0.04, 28)),
@@ -2053,44 +2276,45 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       )
     );
     logoMedallion.rotation.x = Math.PI / 2;
-    logoMedallion.position.set(10.8, 1.12, 0.39);
+    logoMedallion.position.set(8.2, 1.12, 0.39);
     scene.add(logoMedallion);
 
-    // Feature Brand Murals on Lower Store-Room North Wall (facing Main Hall & Sofa)
+    // Feature Brand Murals on Lower Ovijit/Store North Wall (facing Main Hall & Sofa, clear of Store door)
     const studyMural = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(3.0, 1.24)),
+      track(new THREE.PlaneGeometry(2.2, 1.15)),
       track(new THREE.MeshStandardMaterial({ map: studyInChinaTex, roughness: 0.38 }))
     );
     studyMural.rotation.y = Math.PI;
-    studyMural.position.set(2.8, 1.05, 5.51);
+    studyMural.position.set(0.95, 1.05, 5.51);
     scene.add(studyMural);
 
     const brandBackdrop = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(3.2, 1.42)),
+      track(new THREE.PlaneGeometry(2.2, 1.24)),
       track(new THREE.MeshStandardMaterial({ map: logoBackdropTex, roughness: 0.34 }))
     );
     brandBackdrop.rotation.y = Math.PI;
-    brandBackdrop.position.set(-0.2, 0.94, 5.51);
+    brandBackdrop.position.set(-1.35, 0.94, 5.51);
     scene.add(brandBackdrop);
 
-    // RED ENTRANCE ARCHWAY AT RECEPTION (-2.2, 0, 1.55)
+    // RED ENTRANCE ARCHWAY OVER RECEPTION FOYER (-7.5, 0, -2.08)
     const redArchMat = track(
       new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42, metalness: 0.08 })
     );
-    [-2.92, -1.48].forEach((ax) => {
-      const pillar = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 1.92, 0.14)), redArchMat);
-      pillar.position.set(ax, 0.96, 1.55);
+    [-2.74, -1.42].forEach((az) => {
+      const pillar = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 1.92, 0.12)), redArchMat);
+      pillar.position.set(-7.5, 0.96, az);
       pillar.castShadow = true;
       scene.add(pillar);
     });
-    const archHeader = new THREE.Mesh(track(new THREE.BoxGeometry(1.56, 0.24, 0.14)), redArchMat);
-    archHeader.position.set(-2.2, 1.88, 1.55);
+    const archHeader = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.24, 1.46)), redArchMat);
+    archHeader.position.set(-7.5, 1.88, -2.08);
     scene.add(archHeader);
     const archBannerFace = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(1.48, 0.2)),
+      track(new THREE.PlaneGeometry(1.4, 0.2)),
       track(new THREE.MeshStandardMaterial({ map: archBannerTex, roughness: 0.35 }))
     );
-    archBannerFace.position.set(-2.2, 1.88, 1.63);
+    archBannerFace.rotation.y = Math.PI / 2;
+    archBannerFace.position.set(-7.42, 1.88, -2.08);
     scene.add(archBannerFace);
 
     // Hanging Red Chinese Lanterns
@@ -2114,34 +2338,34 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       lGrp.add(tassel);
       scene.add(lGrp);
     };
-    addRedLantern(-1.6, 1.56, 1.55);
-    addRedLantern(-5.05, UPPER_Y + 1.52, -3.15);
+    addRedLantern(-7.5, 1.56, -2.45);
+    addRedLantern(-9.15, 1.52, -1.55);
 
-    // CRISP WHITE RECEPTION DESK (-2.2, 0, 2.75) + NAVY PLAQUE + RED KHATA + LIME CHAIR
+    // RECEPTION TABLE IN FORMER STAIR SPACE (-5.25, 0, -2.05) FACING MAIN DOOR (-X) + RED KHATA + LIME CHAIR
     const whiteDeskMat = track(
       new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45, metalness: 0.05 })
     );
-    const recCounter = new THREE.Mesh(track(new THREE.BoxGeometry(1.48, 1.0, 0.56)), whiteDeskMat);
-    recCounter.position.set(-2.2, 0.5, 2.75);
+    const recCounter = new THREE.Mesh(track(new THREE.BoxGeometry(0.56, 1.0, 1.42)), whiteDeskMat);
+    recCounter.position.set(-5.25, 0.5, -2.05);
     recCounter.castShadow = true;
     recCounter.receiveShadow = true;
     scene.add(recCounter);
-    const recCounterTop = new THREE.Mesh(track(new THREE.BoxGeometry(1.54, 0.055, 0.64)), whiteDeskMat);
-    recCounterTop.position.set(-2.2, 1.028, 2.75);
+    const recCounterTop = new THREE.Mesh(track(new THREE.BoxGeometry(0.64, 0.055, 1.48)), whiteDeskMat);
+    recCounterTop.position.set(-5.25, 1.028, -2.05);
     scene.add(recCounterTop);
-    const recSideWing = new THREE.Mesh(track(new THREE.BoxGeometry(0.42, 0.86, 0.58)), whiteDeskMat);
-    recSideWing.position.set(-1.32, 0.43, 3.05);
+    const recSideWing = new THREE.Mesh(track(new THREE.BoxGeometry(0.54, 0.86, 0.42)), whiteDeskMat);
+    recSideWing.position.set(-5.0, 0.43, -1.25);
     scene.add(recSideWing);
-    const sugBox = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 0.26, 0.26)), whiteDeskMat);
-    sugBox.position.set(-1.32, 0.99, 3.05);
+    const sugBox = new THREE.Mesh(track(new THREE.BoxGeometry(0.26, 0.26, 0.26)), whiteDeskMat);
+    sugBox.position.set(-5.0, 0.99, -1.25);
     sugBox.castShadow = true;
     scene.add(sugBox);
-    const sugSlot = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.015, 0.03)), metalFrameMat);
-    sugSlot.position.set(-1.32, 1.125, 3.05);
+    const sugSlot = new THREE.Mesh(track(new THREE.BoxGeometry(0.03, 0.015, 0.14)), metalFrameMat);
+    sugSlot.position.set(-5.0, 1.125, -1.25);
     scene.add(sugSlot);
 
     const recPlate = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(1.24, 0.62)),
+      track(new THREE.PlaneGeometry(1.2, 0.6)),
       track(
         new THREE.MeshStandardMaterial({
           map: recFrontPlateTex,
@@ -2150,15 +2374,16 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         })
       )
     );
-    recPlate.rotation.y = Math.PI;
-    recPlate.position.set(-2.2, 0.56, 2.46);
+    recPlate.rotation.y = -Math.PI / 2;
+    recPlate.position.set(-5.54, 0.56, -2.05);
     scene.add(recPlate);
 
     const limeChairMat = track(
       new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.42, metalness: 0.06 })
     );
     const limeChairGrp = new THREE.Group();
-    limeChairGrp.position.set(-2.2, 0, 3.42);
+    limeChairGrp.position.set(-4.65, 0, -2.05);
+    limeChairGrp.rotation.y = Math.PI / 2;
     [
       [-0.17, -0.17],
       [0.17, -0.17],
@@ -2179,9 +2404,10 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     limeChairGrp.add(limeBack);
     scene.add(limeChairGrp);
 
-    // Reception Attendance Sign-Out Register ("Red Khata") on Counter (-2.35, 1.07, 2.66)
+    // Reception Attendance Sign-Out Register ("Red Khata") on Counter (-5.25, 1.07, -1.85)
     const khataGrp = new THREE.Group();
-    khataGrp.position.set(-2.35, 1.07, 2.66);
+    khataGrp.position.set(-5.25, 1.07, -1.85);
+    khataGrp.rotation.y = Math.PI / 2;
     const khataCover = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.42, 0.022, 0.3)),
       track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.58 }))
@@ -2206,30 +2432,29 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     khataPen.position.set(0.1, 0.028, 0.03);
     khataGrp.add(khataPen);
     scene.add(khataGrp);
-    const khataLabelWorldPos = new THREE.Vector3(-2.35, 1.48, 2.66);
+    const khataLabelWorldPos = new THREE.Vector3(-5.25, 1.48, -1.85);
 
-    // "WELCOME To MalishaEdu" & "Growth of MalishaEdu" Wall Boards on Store-Room & Exit Corridor
+    // "WELCOME To MalishaEdu" on Solid Wall Behind Reception (-3.69 facing -X Main Door) & "Growth of MalishaEdu" by Exit Door
     const welcomeBoard = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(2.4, 1.28)),
+      track(new THREE.PlaneGeometry(2.35, 1.25)),
       track(new THREE.MeshStandardMaterial({ map: welcomeStatsTex, roughness: 0.35 }))
     );
-    welcomeBoard.rotation.y = Math.PI;
-    welcomeBoard.position.set(-2.7, 1.0, 5.51);
+    welcomeBoard.rotation.y = -Math.PI / 2;
+    welcomeBoard.position.set(-3.69, 1.32, -1.35);
     scene.add(welcomeBoard);
 
     const growthChartMesh = new THREE.Mesh(
       track(new THREE.PlaneGeometry(1.9, 1.42)),
       track(new THREE.MeshStandardMaterial({ map: growthChartTex, roughness: 0.35 }))
     );
-    growthChartMesh.rotation.y = Math.PI;
-    growthChartMesh.position.set(-3.4, UPPER_Y + 0.96, -2.72);
+    growthChartMesh.position.set(-7.9, 1.05, -2.7);
     scene.add(growthChartMesh);
 
-    // 3 Standing Flags near Reception Arch & Balcony
+    // 3 Standing Flags near Reception Foyer
     [
-      { x: -3.25, z: 2.85, flagHex: 0x006a4e, discHex: 0xf42a41 },
-      { x: -3.55, z: 2.85, flagHex: 0xde2910, discHex: 0xfde047 },
-      { x: -3.85, z: 2.85, flagHex: 0xf8fafc, discHex: 0x1e3a8a },
+      { x: -8.2, z: -1.48, flagHex: 0x006a4e, discHex: 0xf42a41 },
+      { x: -7.88, z: -1.48, flagHex: 0xde2910, discHex: 0xfde047 },
+      { x: -7.56, z: -1.48, flagHex: 0xf8fafc, discHex: 0x1e3a8a },
     ].forEach((fl) => {
       const fBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.13, 0.05, 12)), teakWoodMat);
       fBase.position.set(fl.x, 0.025, fl.z);
@@ -2256,10 +2481,10 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       scene.add(emblem);
     });
 
-    // Wall-Mounted Biometric Fingerprint Attendance Machine Right Beside Main Exit Door (-5.12, UPPER_Y + 1.15, -3.12)
+    // Wall-Mounted Biometric Fingerprint Attendance Machine Right Beside Main Exit Door (-9.28, 1.15, -2.72)
     const fingerMachineGrp = new THREE.Group();
-    fingerMachineGrp.position.set(-5.12, UPPER_Y + 1.15, -2.98);
-    const fmBody = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 0.26, 0.17)), metalFrameMat);
+    fingerMachineGrp.position.set(-9.28, 1.15, -2.72);
+    const fmBody = new THREE.Mesh(track(new THREE.BoxGeometry(0.17, 0.26, 0.08)), metalFrameMat);
     fmBody.castShadow = true;
     fingerMachineGrp.add(fmBody);
 
@@ -2276,8 +2501,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         })
       )
     );
-    fmScreen.rotation.y = Math.PI / 2;
-    fmScreen.position.set(0.042, 0.055, 0);
+    fmScreen.position.set(0, 0.055, 0.042);
     fingerMachineGrp.add(fmScreen);
 
     const fingerPadMat = track(
@@ -2289,39 +2513,39 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       })
     );
     const fingerPad = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.025, 0.065, 0.06)),
+      track(new THREE.BoxGeometry(0.06, 0.065, 0.025)),
       fingerPadMat
     );
-    fingerPad.position.set(0.042, -0.055, 0);
+    fingerPad.position.set(0, -0.055, 0.042);
     fingerMachineGrp.add(fingerPad);
     scene.add(fingerMachineGrp);
-    const fingerLabelWorldPos = new THREE.Vector3(-4.95, UPPER_Y + 1.68, -2.98);
+    const fingerLabelWorldPos = new THREE.Vector3(-9.0, 1.65, -2.62);
 
-    // Upper Mezzanine Tempered Glass Railing along South Edge (Z=+0.2, X:-6.2..+4.1) leaving X:+4.1..+5.6 for Siri Stairs
+    // Upper Mezzanine Tempered Glass Railing along South Edge (Z=+0.2, X:-3.6..+1.5) leaving X:+1.5..+3.0 for Siri Stairs
     const railGlassSouth = new THREE.Mesh(
-      track(new THREE.BoxGeometry(10.3, 0.72, 0.04)),
+      track(new THREE.BoxGeometry(5.1, 0.72, 0.04)),
       glassMat
     );
     railGlassSouth.position.set(-1.05, UPPER_Y + 0.36, 0.18);
     scene.add(railGlassSouth);
 
     const railCapSouth = new THREE.Mesh(
-      track(new THREE.BoxGeometry(10.34, 0.045, 0.065)),
+      track(new THREE.BoxGeometry(5.14, 0.045, 0.065)),
       aluminumMat
     );
     railCapSouth.position.set(-1.05, UPPER_Y + 0.74, 0.18);
     scene.add(railCapSouth);
 
     const balconyPostGeo = track(new THREE.CylinderGeometry(0.024, 0.024, 0.74, 10));
-    [-6.15, -4.4, -2.7, -1.0, 0.7, 2.4, 4.08].forEach((px) => {
+    [-3.55, -2.3, -1.05, 0.2, 1.48].forEach((px) => {
       const post = new THREE.Mesh(balconyPostGeo, metalFrameMat);
       post.position.set(px, UPPER_Y + 0.37, 0.18);
       scene.add(post);
     });
 
-    // 5-Step Wide Staircase ("siri") beside MD Sir Room & Cream Sofa (X:+4.1..+5.55, Z:+0.2..+2.1)
+    // 5-Step Wide Staircase ("siri") beside MD Sir Room & Cream Sofa (X:+1.5..+2.95, Z:+0.2..+2.1)
     const stairGroup = new THREE.Group();
-    const stairCenterX = 4.825;
+    const stairCenterX = 2.225;
     const stairWidthX = 1.45;
     const stairTopZ = 0.2;
     const stepRunZ = 0.36;
@@ -2329,7 +2553,6 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
 
     for (let s = 0; s < 5; s++) {
       const h = (s + 1) * stepRiseY;
-      // s = 4 sits directly at Z = +0.38..+0.56 (top step); s = 0 sits at bottom step Z = +1.82..+2.0
       const sz = stairTopZ + (4 - s + 0.5) * stepRunZ;
 
       const riser = new THREE.Mesh(
@@ -2390,7 +2613,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     stairPortalLintel.position.set(stairCenterX, 1.72, 2.08);
     stairGroup.add(stairPortalLintel);
 
-    [4.1, 4.78, 5.55].forEach((px) => {
+    [1.5, 2.18, 2.95].forEach((px) => {
       const pFrame = new THREE.Mesh(track(new THREE.BoxGeometry(0.065, 1.74, 0.085)), aluminumMat);
       pFrame.position.set(px, 0.87, 2.08);
       stairGroup.add(pFrame);
@@ -2400,10 +2623,10 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       track(new THREE.BoxGeometry(0.68, 1.66, 0.032)),
       stripedGlassMat
     );
-    stairRightGlass.position.set(5.16, 0.85, 2.08);
+    stairRightGlass.position.set(2.56, 0.85, 2.08);
     stairGroup.add(stairRightGlass);
 
-    [4.1, 5.55].forEach((sx) => {
+    [1.5, 2.95].forEach((sx) => {
       const sidePanel = new THREE.Mesh(
         track(new THREE.BoxGeometry(0.03, 1.66, 1.88)),
         stripedGlassMat
@@ -2450,13 +2673,13 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       });
     };
 
-    addBelkuniRailings(-11.96, -6.24, -10.58, -9.0); // Belkuni 1
-    addBelkuniRailings(5.64, 11.56, -10.88, -9.3);   // Belkuni 2
+    addBelkuniRailings(-9.36, -3.64, -10.58, -9.0); // Belkuni 1
+    addBelkuniRailings(3.04, 8.96, -10.88, -9.3);   // Belkuni 2
 
-    // Hinged Glass Doors Opening Out to Belkuni 1 (X:-10.25, Z:-9.0) & Belkuni 2 (X:+8.6, Z:-9.3)
+    // Hinged Glass Doors Opening Out to Belkuni 1 (X:-6.65, Z:-9.0) & Belkuni 2 (X:+6.0, Z:-9.3)
     [
-      { doorX: -10.25, wallZ: -9.0 },
-      { doorX: 8.6, wallZ: -9.3 },
+      { doorX: -6.65, wallZ: -9.0 },
+      { doorX: 6.0, wallZ: -9.3 },
     ].forEach(({ doorX, wallZ }) => {
       const sill = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 0.03, 0.18)), aluminumMat);
       sill.position.set(doorX, UPPER_Y + 0.015, wallZ);
@@ -2563,10 +2786,10 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       scene.add(acGrp);
     };
 
-    addAcOutdoorUnit(-7.5, -9.38);
-    addAcOutdoorUnit(-11.2, -9.38);
-    addAcOutdoorUnit(6.6, -9.68);
-    addAcOutdoorUnit(10.5, -9.68);
+    addAcOutdoorUnit(-4.9, -9.38);
+    addAcOutdoorUnit(-8.6, -9.38);
+    addAcOutdoorUnit(4.0, -9.68);
+    addAcOutdoorUnit(7.9, -9.68);
 
     // Lower Lounge Sofas:
     // 1) Cream/Beige 3-Seater ("sada sofa") directly beside Siri Staircase & MD Sir Room south wall
@@ -2659,12 +2882,12 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       scene.add(grp);
     };
 
-    // Sofa 1: Cream 3-Seater ("sofa" in drawing) against MD Sir south wall beside Siri staircase (X:+7.65, Z:+0.78)
-    addLoungeSofaSet(7.65, 0.78, 0, 'cream');
+    // Sofa 1: Cream 3-Seater ("sofa" in drawing) against MD Sir south wall beside Siri staircase (X:+5.05, Z:+0.78)
+    addLoungeSofaSet(5.05, 0.78, 0, 'cream');
 
     // Tall White Standing Tower AC right beside Cream Sofa corner
     const towerAcGrp = new THREE.Group();
-    towerAcGrp.position.set(9.1, 0, 0.65);
+    towerAcGrp.position.set(6.5, 0, 0.65);
     const acChassis = new THREE.Mesh(track(new THREE.BoxGeometry(0.5, 1.62, 0.34)), whiteDeskMat);
     acChassis.position.y = 0.81;
     acChassis.castShadow = true;
@@ -2685,24 +2908,24 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       track(new THREE.PlaneGeometry(0.32, 0.62)),
       track(new THREE.MeshStandardMaterial({ map: scrollTex, roughness: 0.65 }))
     );
-    scrollMesh.position.set(7.45, 1.15, 0.3);
+    scrollMesh.position.set(4.85, 1.15, 0.3);
     scene.add(scrollMesh);
     const fuMedallion = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.14, 0.14, 0.02, 18)),
       track(new THREE.MeshStandardMaterial({ map: redFuTex, roughness: 0.45 }))
     );
     fuMedallion.rotation.x = Math.PI / 2;
-    fuMedallion.position.set(8.05, 1.24, 0.3);
+    fuMedallion.position.set(5.45, 1.24, 0.3);
     scene.add(fuMedallion);
     const groupPhotoStrip = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(4.4, 0.32)),
+      track(new THREE.PlaneGeometry(3.6, 0.32)),
       track(new THREE.MeshStandardMaterial({ map: groupPhotoTex, roughness: 0.5 }))
     );
-    groupPhotoStrip.position.set(7.8, 1.88, 0.3);
+    groupPhotoStrip.position.set(5.0, 1.88, 0.3);
     scene.add(groupPhotoStrip);
 
     // Sofa 2: Grey Cloth 3-Seater + Smoked Glass Table in Main Hall Lounge
-    addLoungeSofaSet(1.65, 4.9, Math.PI, 'grey');
+    addLoungeSofaSet(1.05, 4.9, Math.PI, 'grey');
 
     // Interior Botanical Plants & Accent Helpers
     const terracottaPotMat = track(
@@ -2820,53 +3043,112 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       scene.add(art);
     };
 
-    // 1. IT ROOM 1 Decor (North-West Corner)
-    addWallAccentPanel(-7.95, UPPER_Y + 0.88, -8.88, 2.7, 1.18, 0.04, 0xf59e0b, 0xfbbf24);
-    addFramedWallArt(-8.8, UPPER_Y + 1.05, -8.84, 0.62, 0.48, 0.03, 0x0ea5e9);
-    addFramedWallArt(-7.95, UPPER_Y + 1.05, -8.84, 0.62, 0.48, 0.03, 0x10b981);
-    addFramedWallArt(-7.1, UPPER_Y + 1.05, -8.84, 0.62, 0.48, 0.03, 0xe11d48);
-    addPottedPlant(-11.55, UPPER_Y, -4.65, 0.88);
+    // 1. IT ROOM 1 Decor (North Wall between Belkuni Door & Mannan's Bench) + SW Washroom Door + SE Hardware E-Waste Alcove
+    addWallAccentPanel(-5.25, UPPER_Y + 0.88, -8.88, 1.35, 1.12, 0.04, 0xf59e0b, 0xfbbf24);
+    addFramedWallArt(-5.58, UPPER_Y + 1.05, -8.84, 0.48, 0.42, 0.03, 0x0ea5e9);
+    addFramedWallArt(-4.92, UPPER_Y + 1.05, -8.84, 0.48, 0.42, 0.03, 0x10b981);
+    addPottedPlant(-9.05, UPPER_Y, -8.72, 0.72);
 
-    // 2. IT ROOM 2 Decor (North-Center)
-    addWallAccentPanel(-0.3, UPPER_Y + 0.88, -8.88, 3.8, 1.18, 0.04, 0x0284c7, 0x38bdf8);
+    // Washroom 1 Wooden Door Leaf (opening at X=-6.0, Z:-3.95..-3.15)
+    const wr1Door = new THREE.Mesh(track(new THREE.BoxGeometry(0.05, 1.56, 0.76)), teakWoodMat);
+    wr1Door.position.set(-6.22, UPPER_Y + 0.78, -3.72);
+    wr1Door.rotation.y = 0.65;
+    scene.add(wr1Door);
+
+    // IT1 SE "Khali Jaiga" Hardware E-Waste Corner (Stacked Broken Monitors, Keyboards & Mice)
+    const eWasteRack = new THREE.Mesh(track(new THREE.BoxGeometry(0.85, 0.52, 0.92)), metalFrameMat);
+    eWasteRack.position.set(-4.15, UPPER_Y + 0.26, -3.45);
+    eWasteRack.castShadow = true;
+    scene.add(eWasteRack);
+    const brokenMon1 = new THREE.Mesh(track(new THREE.BoxGeometry(0.04, 0.32, 0.52)), screenOffMat);
+    brokenMon1.position.set(-4.02, UPPER_Y + 0.7, -3.48);
+    brokenMon1.rotation.y = 0.22;
+    scene.add(brokenMon1);
+    const brokenMon2 = new THREE.Mesh(track(new THREE.BoxGeometry(0.04, 0.28, 0.46)), screenOffMat);
+    brokenMon2.position.set(-4.25, UPPER_Y + 0.66, -3.32);
+    brokenMon2.rotation.y = -0.35;
+    scene.add(brokenMon2);
+    [0.54, 0.58, 0.62].forEach((ky, ki) => {
+      const deadKb = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.018, 0.32)), metalFrameMat);
+      deadKb.position.set(-4.38, UPPER_Y + ky, -3.65 + ki * 0.04);
+      deadKb.rotation.y = 0.15 * (ki - 1);
+      scene.add(deadKb);
+    });
+    [-3.75, -3.62, -3.22].forEach((mz, mi) => {
+      const deadMouse = new THREE.Mesh(track(new THREE.BoxGeometry(0.055, 0.024, 0.09)), aluminumMat);
+      deadMouse.position.set(-3.92 - mi * 0.04, UPPER_Y + 0.535, mz);
+      scene.add(deadMouse);
+    });
+
+    // 2. IT ROOM 2 Decor (North-Center Compact U-Shape)
+    addWallAccentPanel(-0.3, UPPER_Y + 0.88, -8.88, 2.4, 1.18, 0.04, 0x0284c7, 0x38bdf8);
     addFramedWallArt(-0.3, UPPER_Y + 1.05, -8.84, 0.85, 0.52, 0.03, 0xf97316);
-    addPottedPlant(5.05, UPPER_Y, -7.05, 0.85);
+    addPottedPlant(1.35, UPPER_Y, -6.15, 0.82);
 
     // 3. IT ROOM 3 Decor (North-East)
-    addWallAccentPanel(11.49, UPPER_Y + 0.88, -6.8, 0.04, 1.18, 2.9, 0x059669, 0x34d399);
-    addFramedWallArt(11.44, UPPER_Y + 1.05, -6.8, 0.03, 0.55, 0.85, 0xf59e0b);
-    addPottedPlant(11.05, UPPER_Y, -8.75, 0.9);
+    addWallAccentPanel(8.89, UPPER_Y + 0.88, -6.8, 0.04, 1.18, 2.9, 0x059669, 0x34d399);
+    addFramedWallArt(8.84, UPPER_Y + 1.05, -6.8, 0.03, 0.55, 0.85, 0xf59e0b);
+    addPottedPlant(8.45, UPPER_Y, -8.75, 0.9);
 
-    // 4. MD SIR ROOM (X:+5.6..+11.6, Z:-4.3..+0.2 — equal width to IT3)
-    addWallAccentPanel(11.49, UPPER_Y + 0.88, -2.05, 0.04, 1.24, 3.1, 0x065f46, 0xfacc15);
-    addFramedWallArt(8.6, UPPER_Y + 1.05, -4.18, 1.15, 0.65, 0.03, 0xf59e0b);
+    // 4. MD SIR ROOM (X:+3.0..+9.0, Z:-4.3..+0.2 — matched to image_0aa4a9fe.png)
+    addWallAccentPanel(8.89, UPPER_Y + 0.88, -2.05, 0.04, 1.24, 3.1, 0x065f46, 0xfacc15);
+    addFramedWallArt(6.0, UPPER_Y + 1.05, -4.18, 1.15, 0.65, 0.03, 0xf59e0b);
 
-    const mdDesk = new THREE.Mesh(track(new THREE.BoxGeometry(0.92, 0.74, 1.65)), execDeskMat);
-    mdDesk.position.set(8.85, UPPER_Y + 0.37, -2.05);
+    // East Main Executive Table + Chair behind it (facing North -Z)
+    const mdDesk = new THREE.Mesh(track(new THREE.BoxGeometry(1.55, 0.74, 0.78)), execDeskMat);
+    mdDesk.position.set(7.15, UPPER_Y + 0.37, -1.25);
     mdDesk.castShadow = true;
+    mdDesk.receiveShadow = true;
     scene.add(mdDesk);
-    const mdMon = new THREE.Mesh(track(new THREE.BoxGeometry(0.04, 0.34, 0.64)), leadScreenMat);
-    mdMon.position.set(8.92, UPPER_Y + 0.96, -2.05);
+    const mdMon = new THREE.Mesh(track(new THREE.BoxGeometry(0.64, 0.34, 0.04)), leadScreenMat);
+    mdMon.position.set(7.15, UPPER_Y + 0.96, -1.46);
     scene.add(mdMon);
     const mdChairMat = track(
       new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.55, metalness: 0.08 })
     );
     const mdExecSeat = new THREE.Mesh(track(new THREE.BoxGeometry(0.52, 0.52, 0.52)), mdChairMat);
-    mdExecSeat.position.set(9.62, UPPER_Y + 0.34, -2.05);
+    mdExecSeat.position.set(7.15, UPPER_Y + 0.34, -0.62);
     scene.add(mdExecSeat);
-    const mdExecBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.55, 0.5)), mdChairMat);
-    mdExecBack.position.set(9.86, UPPER_Y + 0.72, -2.05);
+    const mdExecBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.5, 0.55, 0.1)), mdChairMat);
+    mdExecBack.position.set(7.15, UPPER_Y + 0.72, -0.38);
     scene.add(mdExecBack);
 
-    const tealChairMat = track(
-      new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.72 })
+    // West Second Table + Chair behind it (facing North -Z, beside MD Sir's desk)
+    const mdSideDesk = new THREE.Mesh(track(new THREE.BoxGeometry(1.22, 0.74, 0.74)), execDeskMat);
+    mdSideDesk.position.set(5.15, UPPER_Y + 0.37, -1.3);
+    mdSideDesk.castShadow = true;
+    mdSideDesk.receiveShadow = true;
+    scene.add(mdSideDesk);
+    const mdSideMon = new THREE.Mesh(track(new THREE.BoxGeometry(0.52, 0.3, 0.04)), screenOffMat);
+    mdSideMon.position.set(5.15, UPPER_Y + 0.93, -1.5);
+    scene.add(mdSideMon);
+    const mdSideSeat = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.48, 0.46)), mdChairMat);
+    mdSideSeat.position.set(5.15, UPPER_Y + 0.32, -0.68);
+    scene.add(mdSideSeat);
+    const mdSideBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.44, 0.46, 0.09)), mdChairMat);
+    mdSideBack.position.set(5.15, UPPER_Y + 0.66, -0.45);
+    scene.add(mdSideBack);
+
+    // Long Sofa along West Glass Wall (North of MD door so entrance stays clear)
+    const mdRoomSofaMat = track(
+      new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.72, metalness: 0.04 })
     );
-    [-2.5, -1.6].forEach((vz) => {
-      const vChair = new THREE.Mesh(track(new THREE.BoxGeometry(0.45, 0.48, 0.45)), tealChairMat);
-      vChair.position.set(8.02, UPPER_Y + 0.24, vz);
-      vChair.castShadow = true;
-      scene.add(vChair);
+    const mdSofaGrp = new THREE.Group();
+    mdSofaGrp.position.set(3.48, UPPER_Y, -2.75);
+    const mdSofaBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.36, 1.72)), mdRoomSofaMat);
+    mdSofaBase.position.set(0, 0.18, 0);
+    mdSofaBase.castShadow = true;
+    mdSofaGrp.add(mdSofaBase);
+    const mdSofaBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.48, 1.72)), mdRoomSofaMat);
+    mdSofaBack.position.set(-0.27, 0.52, 0);
+    mdSofaBack.castShadow = true;
+    mdSofaGrp.add(mdSofaBack);
+    [-0.81, 0.81].forEach((az) => {
+      const mdSofaArm = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.24, 0.12)), mdRoomSofaMat);
+      mdSofaArm.position.set(0, 0.42, az);
+      mdSofaGrp.add(mdSofaArm);
     });
+    scene.add(mdSofaGrp);
 
     // Shared Food Materials for Kitchen & Desk Lunch Plates
     const whiteRiceMat = track(
@@ -2898,10 +3180,10 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       return pGrp;
     };
 
-    // Animated MD Sir Seated Executive Actor inside MD Sir Room (+9.58, UPPER_Y, -2.05, facing -X)
+    // Animated MD Sir Seated Executive Actor inside MD Sir Room (+7.15, UPPER_Y, -0.62, facing North -Z)
     const mdSirPersonGrp = new THREE.Group();
-    mdSirPersonGrp.position.set(9.58, UPPER_Y, -2.05);
-    mdSirPersonGrp.rotation.y = Math.PI / 2;
+    mdSirPersonGrp.position.set(7.15, UPPER_Y, -0.62);
+    mdSirPersonGrp.rotation.y = 0;
     const mdShirtMat = track(
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.08 })
     );
@@ -2972,15 +3254,15 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     scene.add(mdSirPersonGrp);
 
     const mdLunchPlateGrp = buildLunchPlateGroup();
-    mdLunchPlateGrp.position.set(9.05, UPPER_Y + 0.76, -2.05);
+    mdLunchPlateGrp.position.set(7.15, UPPER_Y + 0.76, -1.08);
     scene.add(mdLunchPlateGrp);
 
-    addPottedPlant(11.05, UPPER_Y, -3.75, 0.95);
-    addPottedPlant(6.15, UPPER_Y, -0.35, 0.85);
+    addPottedPlant(8.45, UPPER_Y, -3.75, 0.95);
+    addPottedPlant(8.45, UPPER_Y, -0.35, 0.85);
 
     // 5. VIDEO EDITOR ROOM Decor (East Lower)
-    addWallAccentPanel(11.89, 0.85, 2.9, 0.04, 1.15, 4.4, 0x5b21b6, 0xf43f5e);
-    addPottedPlant(11.35, 0, 0.75, 0.82);
+    addWallAccentPanel(9.29, 0.85, 2.9, 0.04, 1.15, 4.4, 0x5b21b6, 0xf43f5e);
+    addPottedPlant(8.75, 0, 0.75, 0.82);
 
     // 6. WASHROOMS 1 & 2 (Ceramic Vanity Mirror + Sink + Cubicles)
     const addWashroomFixtures = (wx: number, wy: number, wz: number, wideX: boolean) => {
@@ -2998,18 +3280,21 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       mirror.position.set(wx + (wideX ? 0 : -0.2), wy + 1.18, wz + (wideX ? 0.2 : 0));
       scene.add(mirror);
     };
-    addWashroomFixtures(-10.8, UPPER_Y, -3.08, true); // Washroom 1 in SW of IT1
-    addWashroomFixtures(-11.65, 0, 8.05, false);      // Washroom 2 below Meeting Room
+    addWashroomFixtures(-8.2, UPPER_Y, -3.08, true); // Washroom 1 in SW of IT1
+    addWashroomFixtures(-11.85, 0, 8.05, false);     // Washroom 2 below Meeting Room (Outward West Wing)
 
-    // 7. MEETING ROOM (Lower Left: X:-12..-7.6, Z:+3.6..+6.9) — Conference Table + 6 Chairs + Display
+    // 7. MEETING ROOM (Outward Lower West: X:-12.2..-7.8, Z:+3.6..+6.9) — Conference Table + 6 Chairs + Display
     const meetTable = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 0.06, 1.05)), execDeskMat);
-    meetTable.position.set(-9.9, 0.74, 5.25);
+    meetTable.position.set(-10.1, 0.74, 5.25);
     meetTable.castShadow = true;
     scene.add(meetTable);
     const meetBase = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, 0.72, 0.48)), metalFrameMat);
-    meetBase.position.set(-9.9, 0.36, 5.25);
+    meetBase.position.set(-10.1, 0.36, 5.25);
     scene.add(meetBase);
-    [-10.6, -9.9, -9.2].forEach((cx) => {
+    const tealChairMat = track(
+      new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.72 })
+    );
+    [-10.8, -10.1, -9.4].forEach((cx) => {
       [4.55, 5.95].forEach((cz) => {
         const mc = new THREE.Mesh(track(new THREE.BoxGeometry(0.42, 0.46, 0.42)), tealChairMat);
         mc.position.set(cx, 0.23, cz);
@@ -3018,11 +3303,11 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       });
     });
     const meetTv = new THREE.Mesh(track(new THREE.BoxGeometry(0.04, 0.65, 1.25)), leadScreenMat);
-    meetTv.position.set(-11.88, 1.08, 5.25);
+    meetTv.position.set(-12.08, 1.08, 5.25);
     scene.add(meetTv);
 
-    // 8. STORE ROOM ("stoor room": X:-7.6..-1.2, Z:+5.6..+9.2) — Archive Shelves & Cartons
-    [-6.6, -3.2].forEach((rx) => {
+    // 8. STORE ROOM ("stoor room": X:-5.0..-1.4, Z:+5.6..+9.2) — Archive Shelves & Cartons
+    [-4.35, -2.05].forEach((rx) => {
       const rack = new THREE.Mesh(track(new THREE.BoxGeometry(0.55, 1.48, 2.2)), metalFrameMat);
       rack.position.set(rx, 0.74, 7.6);
       rack.castShadow = true;
@@ -3034,63 +3319,63 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       });
     });
 
-    // 9. OVIJIT ROOM (X:-1.2..+4.8, Z:+5.6..+9.2) — Single Bed (where Khala naps when off duty) + Wardrobe
-    addWallAccentPanel(1.8, 0.88, 5.72, 3.2, 1.05, 0.04, 0x16a34a, 0x86efac);
+    // 9. OVIJIT ROOM (X:-1.4..+2.2, Z:+5.6..+9.2) — Single Bed (where Khala naps when off duty) + Wardrobe
+    addWallAccentPanel(0.4, 0.88, 5.72, 2.8, 1.05, 0.04, 0x16a34a, 0x86efac);
     const ovRoomBedFrame = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 0.24, 2.05)), teakWoodMat);
-    ovRoomBedFrame.position.set(0.3, 0.12, 7.2);
+    ovRoomBedFrame.position.set(-0.25, 0.12, 7.2);
     ovRoomBedFrame.castShadow = true;
     scene.add(ovRoomBedFrame);
     const ovRoomMattress = new THREE.Mesh(track(new THREE.BoxGeometry(1.02, 0.12, 1.98)), ceramicMat);
-    ovRoomMattress.position.set(0.3, 0.3, 7.2);
+    ovRoomMattress.position.set(-0.25, 0.3, 7.2);
     scene.add(ovRoomMattress);
     const ovRoomWardrobe = new THREE.Mesh(track(new THREE.BoxGeometry(0.55, 1.52, 1.2)), teakWoodMat);
-    ovRoomWardrobe.position.set(4.35, 0.76, 6.45);
+    ovRoomWardrobe.position.set(1.75, 0.76, 6.45);
     ovRoomWardrobe.castShadow = true;
     scene.add(ovRoomWardrobe);
-    addPottedPlant(-0.65, 0, 8.7, 0.85);
+    addPottedPlant(-0.9, 0, 8.7, 0.85);
 
-    // 10. ENLARGED KITCHEN (X:+4.8..+12.0, Z:+5.6..+10.8) + Inside Pocket Door from Ovijit Room
-    addWallAccentPanel(8.4, 0.88, 10.69, 6.2, 0.95, 0.04, 0x14b8a6, 0x5eead4);
+    // 10. ENLARGED KITCHEN (X:+2.2..+9.4, Z:+5.6..+10.8) + Inside Pocket Door from Ovijit Room
+    addWallAccentPanel(5.8, 0.88, 10.69, 6.2, 0.95, 0.04, 0x14b8a6, 0x5eead4);
 
-    // Entering Main Kitchen North Door (Z=+5.6, X:+7.1..+8.4) facing South:
+    // Entering Main Kitchen North Door (Z=+5.6, X:+4.5..+5.8) facing South:
     // Left Side (East wall): Tall Silver Standing Refrigerator
     const fridgeBody = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.74, 1.62, 0.74)),
       aluminumMat
     );
-    fridgeBody.position.set(11.32, 0.81, 6.42);
+    fridgeBody.position.set(8.72, 0.81, 6.42);
     fridgeBody.castShadow = true;
     scene.add(fridgeBody);
     const fridgeDoorSeam = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.02, 0.02, 0.75)),
       metalFrameMat
     );
-    fridgeDoorSeam.position.set(10.94, 1.08, 6.42);
+    fridgeDoorSeam.position.set(8.34, 1.08, 6.42);
     scene.add(fridgeDoorSeam);
     [-0.12, 0.24].forEach((hy) => {
       const fHandle = new THREE.Mesh(
         track(new THREE.BoxGeometry(0.025, 0.24, 0.03)),
         metalFrameMat
       );
-      fHandle.position.set(10.92, 1.08 + hy, 6.22);
+      fHandle.position.set(8.32, 1.08 + hy, 6.22);
       scene.add(fHandle);
     });
 
     // East Side Prep Counter & Plate Stack + Microwave
     const sideCounter = new THREE.Mesh(track(new THREE.BoxGeometry(0.58, 0.84, 2.2)), ceramicMat);
-    sideCounter.position.set(11.42, 0.42, 8.35);
+    sideCounter.position.set(8.82, 0.42, 8.35);
     sideCounter.castShadow = true;
     scene.add(sideCounter);
     const sideCounterTop = new THREE.Mesh(track(new THREE.BoxGeometry(0.62, 0.04, 2.24)), execDeskMat);
-    sideCounterTop.position.set(11.42, 0.85, 8.35);
+    sideCounterTop.position.set(8.82, 0.85, 8.35);
     scene.add(sideCounterTop);
     const microwave = new THREE.Mesh(track(new THREE.BoxGeometry(0.36, 0.26, 0.48)), metalFrameMat);
-    microwave.position.set(11.44, 1.0, 7.65);
+    microwave.position.set(8.84, 1.0, 7.65);
     microwave.castShadow = true;
     scene.add(microwave);
 
     const kitchenPlateStack = new THREE.Group();
-    kitchenPlateStack.position.set(11.32, 0.88, 8.75);
+    kitchenPlateStack.position.set(8.72, 0.88, 8.75);
     for (let p = 0; p < 6; p++) {
       const plateDisc = new THREE.Mesh(
         track(new THREE.CylinderGeometry(0.135, 0.11, 0.016, 14)),
@@ -3107,7 +3392,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       track(new THREE.BoxGeometry(0.38, 0.92, 0.38)),
       ceramicMat
     );
-    filterStand.position.set(5.32, 0.46, 6.32);
+    filterStand.position.set(2.72, 0.46, 6.32);
     filterStand.castShadow = true;
     scene.add(filterStand);
     const waterBottleMat = track(
@@ -3122,21 +3407,21 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       track(new THREE.CylinderGeometry(0.145, 0.145, 0.42, 16)),
       waterBottleMat
     );
-    waterJar.position.set(5.32, 1.13, 6.32);
+    waterJar.position.set(2.72, 1.13, 6.32);
     scene.add(waterJar);
 
     const deepFridge = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.72, 0.78, 1.04)),
       ceramicMat
     );
-    deepFridge.position.set(5.38, 0.39, 7.48);
+    deepFridge.position.set(2.78, 0.39, 7.48);
     deepFridge.castShadow = true;
     scene.add(deepFridge);
     const deepLid = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.74, 0.05, 1.06)),
       aluminumMat
     );
-    deepLid.position.set(5.38, 0.805, 7.48);
+    deepLid.position.set(2.78, 0.805, 7.48);
     scene.add(deepLid);
 
     // South Back Kitchen Counter (Z = +10.38): Kettle, Chini/Lobon, Cups, Sink, Ovijit Rice Cauldron, Chula + Khala Curry
@@ -3144,57 +3429,57 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       track(new THREE.BoxGeometry(5.6, 0.84, 0.64)),
       ceramicMat
     );
-    kitchenCounter.position.set(8.6, 0.42, 10.38);
+    kitchenCounter.position.set(6.0, 0.42, 10.38);
     kitchenCounter.castShadow = true;
     scene.add(kitchenCounter);
     const counterTop = new THREE.Mesh(
       track(new THREE.BoxGeometry(5.64, 0.04, 0.68)),
       execDeskMat
     );
-    counterTop.position.set(8.6, 0.85, 10.38);
+    counterTop.position.set(6.0, 0.85, 10.38);
     scene.add(counterTop);
 
-    // Prep Sink & Running Water Tap (X = +9.45)
+    // Prep Sink & Running Water Tap (X = +6.85)
     const sinkBasin = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.58, 0.03, 0.42)),
       aluminumMat
     );
-    sinkBasin.position.set(9.45, 0.875, 10.38);
+    sinkBasin.position.set(6.85, 0.875, 10.38);
     scene.add(sinkBasin);
     const faucetNeck = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 8)),
       aluminumMat
     );
-    faucetNeck.position.set(9.45, 0.99, 10.56);
+    faucetNeck.position.set(6.85, 0.99, 10.56);
     scene.add(faucetNeck);
     const tapWaterMesh = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.012, 0.016, 0.2, 8)),
       waterBottleMat
     );
-    tapWaterMesh.position.set(9.45, 0.96, 10.48);
+    tapWaterMesh.position.set(6.85, 0.96, 10.48);
     tapWaterMesh.visible = false;
     scene.add(tapWaterMesh);
 
-    // Kettle, Chini/Lobon Jars & Scattered Tea Cups/Glasses (X: +10.15..+11.05)
+    // Kettle, Chini/Lobon Jars & Scattered Tea Cups/Glasses (X: +7.55..+8.48)
     const kettle = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.082, 0.095, 0.2, 14)),
       aluminumMat
     );
-    kettle.position.set(10.22, 0.97, 10.38);
+    kettle.position.set(7.62, 0.97, 10.38);
     kettle.castShadow = true;
     scene.add(kettle);
     const kettleHandle = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.03, 0.14, 0.06)),
       metalFrameMat
     );
-    kettleHandle.position.set(10.33, 0.985, 10.38);
+    kettleHandle.position.set(7.73, 0.985, 10.38);
     scene.add(kettleHandle);
 
     const jarRedLidMat = track(new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 }));
     const jarTealLidMat = track(new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.4 }));
     [
-      { x: 10.48, z: 10.44, h: 0.15, lid: jarRedLidMat },
-      { x: 10.66, z: 10.26, h: 0.13, lid: jarTealLidMat },
+      { x: 7.88, z: 10.44, h: 0.15, lid: jarRedLidMat },
+      { x: 8.06, z: 10.26, h: 0.13, lid: jarTealLidMat },
     ].forEach((jar) => {
       const jBody = new THREE.Mesh(
         track(new THREE.CylinderGeometry(0.052, 0.052, jar.h, 12)),
@@ -3211,9 +3496,9 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     });
 
     [
-      { x: 10.82, z: 10.46, r: 0.038, h: 0.08, mat: ceramicMat },
-      { x: 10.95, z: 10.24, r: 0.036, h: 0.095, mat: waterBottleMat },
-      { x: 11.08, z: 10.4, r: 0.04, h: 0.075, mat: sofaPillowMat },
+      { x: 8.22, z: 10.46, r: 0.038, h: 0.08, mat: ceramicMat },
+      { x: 8.35, z: 10.24, r: 0.036, h: 0.095, mat: waterBottleMat },
+      { x: 8.48, z: 10.4, r: 0.04, h: 0.075, mat: sofaPillowMat },
     ].forEach((cup) => {
       const cMesh = new THREE.Mesh(
         track(new THREE.CylinderGeometry(cup.r, cup.r * 0.82, cup.h, 10)),
@@ -3223,9 +3508,9 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       scene.add(cMesh);
     });
 
-    // Ovijit's Rice Cauldron ("vath er hari") at X = +8.15, Z = +10.36
+    // Ovijit's Rice Cauldron ("vath er hari") at X = +5.55, Z = +10.36
     const riceCauldronGrp = new THREE.Group();
-    riceCauldronGrp.position.set(8.15, 0.87, 10.36);
+    riceCauldronGrp.position.set(5.55, 0.87, 10.36);
     const ricePot = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.18, 0.15, 0.22, 16)),
       aluminumMat
@@ -3241,12 +3526,12 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     riceCauldronGrp.add(riceMound);
     scene.add(riceCauldronGrp);
 
-    // Gas Stove ("chula") + Khala's Curry Pot ("torkari") at X = +6.75, Z = +10.36
+    // Gas Stove ("chula") + Khala's Curry Pot ("torkari") at X = +4.15, Z = +10.36
     const chulaBase = new THREE.Mesh(
       track(new THREE.BoxGeometry(0.84, 0.055, 0.44)),
       metalFrameMat
     );
-    chulaBase.position.set(6.75, 0.895, 10.36);
+    chulaBase.position.set(4.15, 0.895, 10.36);
     scene.add(chulaBase);
 
     const flameMat = track(
@@ -3256,7 +3541,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         emissiveIntensity: 1.1,
       })
     );
-    [6.56, 6.94].forEach((bx) => {
+    [3.96, 4.34].forEach((bx) => {
       const ring = new THREE.Mesh(
         track(new THREE.TorusGeometry(0.085, 0.014, 8, 16)),
         flameMat
@@ -3269,31 +3554,31 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       track(new THREE.CylinderGeometry(0.15, 0.125, 0.18, 16)),
       aluminumMat
     );
-    cookingPot.position.set(6.75, 1.01, 10.36);
+    cookingPot.position.set(4.15, 1.01, 10.36);
     cookingPot.castShadow = true;
     scene.add(cookingPot);
     const curryPoolMesh = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.135, 0.135, 0.025, 14)),
       curryGravyMat
     );
-    curryPoolMesh.position.set(6.75, 1.09, 10.36);
+    curryPoolMesh.position.set(4.15, 1.09, 10.36);
     scene.add(curryPoolMesh);
     const potLid = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.155, 0.155, 0.02, 16)),
       sofaCoralPillowMat
     );
-    potLid.position.set(6.75, 1.105, 10.36);
+    potLid.position.set(4.15, 1.105, 10.36);
     scene.add(potLid);
 
-    // 11. MARKETING ROOM (Lower West) & LOBBY GREENERY
-    addWallAccentPanel(-11.89, 0.85, 0.4, 0.04, 1.12, 4.6, 0xea580c, 0xfb923c);
-    addPottedPlant(-11.45, 0, 3.05, 0.85);
-    addPottedPlant(-4.4, 0, 2.2, 0.98);
-    addPottedPlant(3.65, 0, 4.9, 1.02);
+    // 11. MARKETING ROOM (Outward Lower West below Main Door) & LOBBY GREENERY
+    addWallAccentPanel(-12.09, 0.85, 1.125, 0.04, 1.12, 3.8, 0xea580c, 0xfb923c);
+    addPottedPlant(-11.65, 0, 3.15, 0.82);
+    addPottedPlant(-3.25, 0, 0.45, 0.95);
+    addPottedPlant(2.85, 0, 4.95, 1.02);
 
     // 12. TWIN DISPLAY CABINETS BESIDE GREY SOFA IN LOWER HALL (White Cubby + Teak Trophy Rack)
     const twinShelfGroup = new THREE.Group();
-    twinShelfGroup.position.set(-1.35, 0, 5.25);
+    twinShelfGroup.position.set(-1.15, 0, 5.25);
 
     const cubbyX = -0.48;
     const cubbyLower = new THREE.Mesh(track(new THREE.BoxGeometry(1.02, 0.44, 0.38)), whiteDeskMat);
@@ -3845,7 +4130,115 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       scene.add(stationGrp);
     });
 
-    // Room Title World Anchors (elevated for upper duplex rooms)
+    // 3D Doorway Room Signboard Plaques ("prottek ta room er samne room er nam")
+    const addDoorSignboard = (
+      label: string,
+      accentHex: string,
+      x: number,
+      y: number,
+      z: number,
+      rotY: number
+    ) => {
+      const tex = track(createDoorSignTexture(label, accentHex, maxAnisotropy));
+      const signFaceMat = track(
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.08 })
+      );
+      const sign = new THREE.Mesh(track(new THREE.BoxGeometry(0.92, 0.24, 0.036)), [
+        wallCapMat,
+        wallCapMat,
+        wallCapMat,
+        wallCapMat,
+        signFaceMat,
+        signFaceMat,
+      ]);
+      sign.position.set(x, y, z);
+      sign.rotation.y = rotY;
+      scene.add(sign);
+    };
+
+    addDoorSignboard('IT Room 1', '#B45309', -3.6, UPPER_Y + 1.82, -4.8, Math.PI / 2);
+    addDoorSignboard('IT Room 2', '#1D4ED8', -0.3, UPPER_Y + 1.82, -5.8, 0);
+    addDoorSignboard('IT Room 3', '#0E7C5B', 3.0, UPPER_Y + 1.82, -4.9, Math.PI / 2);
+    addDoorSignboard('MD Sir Room', '#059669', 3.0, UPPER_Y + 1.82, -0.85, Math.PI / 2);
+    addDoorSignboard('Belkuni 1', '#0284C7', -6.65, UPPER_Y + 1.82, -9.0, 0);
+    addDoorSignboard('Belkuni 2', '#0284C7', 6.0, UPPER_Y + 1.82, -9.3, 0);
+    addDoorSignboard('Washroom 1', '#0EA5E9', -6.0, UPPER_Y + 1.8, -3.55, Math.PI / 2);
+    addDoorSignboard('Prayer Area', '#1E40AF', -0.3, UPPER_Y + 0.88, 0.18, 0);
+    addDoorSignboard('Reception', '#DC2626', -5.25, 1.56, -1.25, Math.PI / 2);
+    addDoorSignboard('Marketing Room', '#EA580C', -9.4, 1.8, 2.7, Math.PI / 2);
+    addDoorSignboard('Meeting Room', '#E11D48', -7.8, 1.8, 5.05, Math.PI / 2);
+    addDoorSignboard('Washroom 2', '#0EA5E9', -7.8, 1.8, 8.05, Math.PI / 2);
+    addDoorSignboard('Store Room', '#64748B', -3.1, 1.8, 5.6, 0);
+    addDoorSignboard('Ovijit Room', '#16A34A', 0.4, 1.8, 5.6, 0);
+    addDoorSignboard('Kitchen', '#0D9488', 5.15, 1.8, 5.6, 0);
+    addDoorSignboard('Video Editor', '#7C3AED', 7.0, 1.82, 0.9, Math.PI / 2);
+
+    // 3D Doorway CCTV Security Cameras above Every Room Doorway (Click 3D camera or badge for Full Room View)
+    const cctvWhiteMat = track(
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, metalness: 0.25 })
+    );
+    const cctvLensMat = track(
+      new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.2, metalness: 0.85 })
+    );
+    const cctvRecLedMat = track(
+      new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        emissive: new THREE.Color(0xef4444),
+        emissiveIntensity: 1.4,
+        roughness: 0.2,
+      })
+    );
+    const cctvBodyGeo = track(new THREE.BoxGeometry(0.11, 0.1, 0.22));
+    const cctvHoodGeo = track(new THREE.CylinderGeometry(0.048, 0.052, 0.06, 12));
+    const cctvArmGeo = track(new THREE.BoxGeometry(0.03, 0.03, 0.14));
+    const cctvPlateGeo = track(new THREE.BoxGeometry(0.08, 0.08, 0.02));
+    const cctvLedGeo = track(new THREE.SphereGeometry(0.014, 8, 8));
+    const cctvHitGeo = track(new THREE.BoxGeometry(0.56, 0.46, 0.56));
+
+    const cctvAnchors = CCTV_CAMERAS.map((cam) => {
+      const cGrp = new THREE.Group();
+      cGrp.position.set(...cam.mountPos);
+      cGrp.rotation.y = cam.mountYaw;
+
+      const mountPlate = new THREE.Mesh(cctvPlateGeo, metalFrameMat);
+      mountPlate.position.set(0, 0.04, -0.11);
+      cGrp.add(mountPlate);
+
+      const arm = new THREE.Mesh(cctvArmGeo, aluminumMat);
+      arm.position.set(0, 0.02, -0.05);
+      cGrp.add(arm);
+
+      const camHead = new THREE.Group();
+      camHead.position.set(0, 0, 0.03);
+      camHead.rotation.x = 0.34; // Angled downward into the room
+      const body = new THREE.Mesh(cctvBodyGeo, cctvWhiteMat);
+      body.castShadow = true;
+      camHead.add(body);
+
+      const lensHood = new THREE.Mesh(cctvHoodGeo, cctvLensMat);
+      lensHood.rotation.x = Math.PI / 2;
+      lensHood.position.set(0, -0.005, 0.125);
+      camHead.add(lensHood);
+
+      const recLed = new THREE.Mesh(cctvLedGeo, cctvRecLedMat);
+      recLed.position.set(0.036, 0.034, 0.112);
+      camHead.add(recLed);
+      cGrp.add(camHead);
+
+      const cHit = new THREE.Mesh(cctvHitGeo, track(new THREE.MeshBasicMaterial({ visible: false })));
+      cHit.userData = { cctvId: cam.id };
+      cHit.layers.set(1);
+      cGrp.add(cHit);
+      raycastTargets.push(cHit);
+
+      scene.add(cGrp);
+      return {
+        id: cam.id,
+        pos: new THREE.Vector3(cam.mountPos[0], cam.mountPos[1] + 0.14, cam.mountPos[2]),
+      };
+    });
+
+    // Room Title World Anchors (elevated for upper duplex rooms, positioned clearly at front/entrance)
     const roomAnchors = OFFICE_ROOMS.map((room) => {
       const roomBaseY = UPPER_ROOM_IDS.has(room.id) ? UPPER_Y : 0;
       return {
@@ -3932,28 +4325,28 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     khalaGrp.add(kLeftArm);
     scene.add(khalaGrp);
 
-    // Sleeping Mat + Blanket Nook (shown whenever Khala is resting/sleeping)
+    // Sleeping Mat + Blanket Nook (placed on single bed in Ovijit Room whenever Khala is resting/sleeping)
     const napNook = new THREE.Group();
-    napNook.position.set(-9.15, 0, -2.25);
+    napNook.position.set(-0.25, 0.36, 7.2);
     const napMat = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.86, 0.04, 1.82)),
+      track(new THREE.BoxGeometry(0.86, 0.025, 1.82)),
       blueMadurFramedMat
     );
-    napMat.position.set(0, 0.02, 0);
+    napMat.position.set(0, 0.012, 0);
     napMat.receiveShadow = true;
     napNook.add(napMat);
     const napPillow = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.46, 0.1, 0.28)),
+      track(new THREE.BoxGeometry(0.46, 0.09, 0.28)),
       ceramicMat
     );
-    napPillow.position.set(0, 0.09, -0.68);
+    napPillow.position.set(0, 0.06, -0.68);
     napPillow.castShadow = true;
     napNook.add(napPillow);
     const napBlanket = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.62, 0.14, 1.02)),
+      track(new THREE.BoxGeometry(0.62, 0.1, 1.02)),
       sofaCoralPillowMat
     );
-    napBlanket.position.set(0, 0.16, 0.12);
+    napBlanket.position.set(0, 0.08, 0.14);
     napBlanket.castShadow = true;
     napNook.add(napBlanket);
     scene.add(napNook);
@@ -4064,7 +4457,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     oHeadGrp.add(oHair);
     ovijitUpper.add(oHeadGrp);
 
-    ovijitRoot.position.set(-6.2, 0, -1.24);
+    ovijitRoot.position.set(5.05, 0, 0.86);
     scene.add(ovijitRoot);
 
     // Ovijit 5-Minute Loop (300s): Sits on Cream Sofa using phone for 272s, then checks every room (28s round), returns to Sofa
@@ -4080,18 +4473,19 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       room: string;
       activity: string;
     }> = [
-      { t: 0, x: -6.2, y: 0, z: -1.24, yaw: Math.PI, mode: 'phone', room: 'Lounge Sofa', activity: 'Using Phone on Sofa' },
-      { t: 272, x: -6.2, y: 0, z: -1.24, yaw: Math.PI, mode: 'phone', room: 'Lounge Sofa', activity: 'Using Phone on Sofa' },
-      { t: 275, x: -10.0, y: 0, z: -5.2, yaw: -Math.PI / 2, mode: 'assist', room: 'Video Editor Room', activity: 'Checking Tasrif Needs' },
-      { t: 279, x: 8.6, y: 0, z: -4.25, yaw: Math.PI / 2, mode: 'assist', room: 'Marketing Room', activity: 'Checking Marketing Needs' },
-      { t: 281.5, x: 8.6, y: 0, z: -4.25, yaw: Math.PI / 2, mode: 'assist', room: 'Marketing Room', activity: 'Checking Marketing Needs' },
-      { t: 285, x: -3.22, y: 0, z: -2.55, yaw: 0, mode: 'walk', room: 'Stairs', activity: 'Going Upstairs for Round' },
-      { t: 287, x: -3.22, y: UPPER_Y, z: -0.45, yaw: 0, mode: 'walk', room: 'Upper Terrace', activity: 'Checking IT Rooms' },
-      { t: 288.5, x: -1.9, y: UPPER_Y, z: 2.35, yaw: 0, mode: 'assist', room: 'IT Room 1 / 2', activity: 'Asking If Anything Needed' },
-      { t: 291.5, x: -7.2, y: UPPER_Y, z: 2.35, yaw: Math.PI, mode: 'assist', room: 'IT Room 3 / MD Room', activity: 'Asking If Anything Needed' },
-      { t: 294, x: -3.22, y: UPPER_Y, z: -0.45, yaw: Math.PI, mode: 'walk', room: 'Stairs', activity: 'Heading Downstairs' },
-      { t: 296, x: -3.22, y: 0, z: -2.55, yaw: -Math.PI * 0.65, mode: 'walk', room: 'Lounge', activity: 'Returning to Sofa' },
-      { t: 300, x: -6.2, y: 0, z: -1.24, yaw: Math.PI, mode: 'phone', room: 'Lounge Sofa', activity: 'Using Phone on Sofa' },
+      { t: 0, x: 5.05, y: 0, z: 0.86, yaw: 0, mode: 'phone', room: 'Lounge Sofa', activity: 'Using Phone on Sofa' },
+      { t: 272, x: 5.05, y: 0, z: 0.86, yaw: 0, mode: 'phone', room: 'Lounge Sofa', activity: 'Using Phone on Sofa' },
+      { t: 274.5, x: 7.45, y: 0, z: 1.3, yaw: Math.PI / 2, mode: 'assist', room: 'Video Editor Room', activity: 'Checking Tasrif Needs' },
+      { t: 277.5, x: 5.15, y: 0, z: 5.1, yaw: 0, mode: 'assist', room: 'Kitchen', activity: 'Checking Kitchen Needs' },
+      { t: 281.5, x: -8.6, y: 0, z: 2.7, yaw: -Math.PI / 2, mode: 'assist', room: 'Marketing / Meeting', activity: 'Checking Marketing Needs' },
+      { t: 284.5, x: 1.84, y: 0, z: 2.35, yaw: Math.PI, mode: 'walk', room: 'Stairs (Siri)', activity: 'Going Upstairs for Round' },
+      { t: 286.5, x: 1.84, y: UPPER_Y, z: 0.05, yaw: Math.PI, mode: 'walk', room: 'Upper Terrace', activity: 'Checking IT Rooms' },
+      { t: 288.5, x: 2.55, y: UPPER_Y, z: -0.85, yaw: Math.PI / 2, mode: 'assist', room: 'MD Sir / IT Room 3', activity: 'Asking If Anything Needed' },
+      { t: 291, x: -0.3, y: UPPER_Y, z: -5.45, yaw: Math.PI, mode: 'assist', room: 'IT Room 2', activity: 'Asking If Anything Needed' },
+      { t: 293.5, x: -3.15, y: UPPER_Y, z: -4.8, yaw: -Math.PI / 2, mode: 'assist', room: 'IT Room 1 Door', activity: 'Asking If Anything Needed' },
+      { t: 296, x: 1.84, y: UPPER_Y, z: 0.05, yaw: 0, mode: 'walk', room: 'Stairs (Siri)', activity: 'Heading Downstairs' },
+      { t: 297.8, x: 1.84, y: 0, z: 2.35, yaw: Math.PI * 0.65, mode: 'walk', room: 'Lounge', activity: 'Returning to Sofa' },
+      { t: 300, x: 5.05, y: 0, z: 0.86, yaw: 0, mode: 'phone', room: 'Lounge Sofa', activity: 'Using Phone on Sofa' },
     ];
 
     // --- UNIFIED ARTICULATED WALKER FACTORY (Used for 1:00 PM Jamaat, 1:08 PM Kitchen Lunch & 4:15 PM Closing) ---
@@ -4285,7 +4679,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       };
     };
 
-    // Waypoint Helpers for Upper Terrace / Lower Hall Routing
+    // Waypoint Helpers for Upper Terrace / Lower Hall Routing (matched to image_0681c478.png)
     const getRoomToUpperTerracePts = (st: ResolvedDeskStation): RouteWaypoint[] => {
       const seatOffset = 0.55;
       const sx = st.deskX + Math.sin(st.facingYaw) * seatOffset;
@@ -4295,27 +4689,28 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         { x: sx, y: sy, z: sz, roomName: st.roomLabel, activityText: 'Leaving Desk' },
       ];
       if (st.roomId === 'it-room-3') {
-        pts.push({ x: -9.5, y: UPPER_Y, z: 4.5, roomName: 'IT Room 3' });
-        pts.push({ x: -7.8, y: UPPER_Y, z: 3.78, roomName: 'IT Room 2' });
-        pts.push({ x: -2.95, y: UPPER_Y, z: 3.2, roomName: 'Upper Terrace' });
+        pts.push({ x: 3.85, y: UPPER_Y, z: -5.0, roomName: 'IT Room 3' });
+        pts.push({ x: 2.25, y: UPPER_Y, z: -5.0, roomName: 'Upper Terrace' });
       } else if (st.roomId === 'it-room-2') {
-        pts.push({ x: -4.5, y: UPPER_Y, z: 4.8, roomName: 'IT Room 2' });
-        pts.push({ x: -2.95, y: UPPER_Y, z: 3.2, roomName: 'Upper Terrace' });
+        pts.push({ x: -0.3, y: UPPER_Y, z: -7.0, roomName: 'IT Room 2' });
+        pts.push({ x: -0.3, y: UPPER_Y, z: -5.2, roomName: 'Upper Terrace' });
       } else if (st.roomId === 'it-room-1') {
-        pts.push({ x: st.deskX < 0 ? -0.35 : 2.1, y: UPPER_Y, z: 5.0, roomName: 'IT Room 1' });
-        pts.push({ x: -0.25, y: UPPER_Y, z: 4.35, roomName: 'IT Room 1' });
-        pts.push({ x: -1.55, y: UPPER_Y, z: 3.2, roomName: 'Upper Terrace' });
+        pts.push({ x: -5.9, y: UPPER_Y, z: -5.9, roomName: 'IT Room 1' });
+        pts.push({ x: -3.6, y: UPPER_Y, z: -4.8, roomName: 'IT Room 1' });
+        pts.push({ x: -2.3, y: UPPER_Y, z: -4.8, roomName: 'Upper Terrace' });
       } else if (st.roomId === 'marketing-room') {
-        pts.push({ x: 10.58, y: 0, z: st.deskZ, roomName: 'Marketing Room' });
-        pts.push({ x: 10.58, y: 0, z: -4.35, roomName: 'Marketing Room' });
-        pts.push({ x: 8.4, y: 0, z: -4.35, roomName: 'Main Lobby' });
-        pts.push({ x: -3.22, y: 0, z: -2.55, roomName: 'Stairs' });
-        pts.push({ x: -3.22, y: UPPER_Y, z: -0.45, roomName: 'Upper Terrace' });
+        pts.push({ x: -10.8, y: 0, z: st.deskZ, roomName: 'Marketing Room' });
+        pts.push({ x: -10.8, y: 0, z: 2.7, roomName: 'Marketing Room' });
+        pts.push({ x: -8.4, y: 0, z: 2.7, roomName: 'Lower Hall' });
+        pts.push({ x: 1.84, y: 0, z: 2.35, roomName: 'Stairs (Siri)' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Upper Terrace' });
       } else {
-        pts.push({ x: -10.55, y: 0, z: -6.9, roomName: 'Video Editor Room' });
-        pts.push({ x: -8.6, y: 0, z: -6.9, roomName: 'Lounge' });
-        pts.push({ x: -3.22, y: 0, z: -2.55, roomName: 'Stairs' });
-        pts.push({ x: -3.22, y: UPPER_Y, z: -0.45, roomName: 'Upper Terrace' });
+        // Video Editor Room
+        pts.push({ x: 7.5, y: 0, z: 1.15, roomName: 'Video Editor Room' });
+        pts.push({ x: 6.55, y: 0, z: 1.4, roomName: 'Lower Lounge' });
+        pts.push({ x: 4.6, y: 0, z: 2.35, roomName: 'Lower Hall' });
+        pts.push({ x: 1.84, y: 0, z: 2.35, roomName: 'Stairs (Siri)' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Upper Terrace' });
       }
       return pts;
     };
@@ -4329,39 +4724,41 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         { x: sx, y: sy, z: sz, roomName: st.roomLabel, activityText: 'Leaving Desk' },
       ];
       if (st.roomId === 'it-room-3') {
-        pts.push({ x: -9.5, y: UPPER_Y, z: 4.5, roomName: 'IT Room 3' });
-        pts.push({ x: -7.8, y: UPPER_Y, z: 3.78, roomName: 'IT Room 2' });
-        pts.push({ x: -2.95, y: UPPER_Y, z: 3.2, roomName: 'Upper Terrace' });
-        pts.push({ x: -3.22, y: UPPER_Y, z: -0.45, roomName: 'Stairs' });
-        pts.push({ x: -3.22, y: 0, z: -2.55, roomName: 'Main Hall' });
+        pts.push({ x: 3.85, y: UPPER_Y, z: -5.0, roomName: 'IT Room 3' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: -4.8, roomName: 'Upper Terrace' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Stairs (Siri)' });
+        pts.push({ x: 1.84, y: 0, z: 2.35, roomName: 'Lower Hall' });
       } else if (st.roomId === 'it-room-2') {
-        pts.push({ x: -4.5, y: UPPER_Y, z: 4.8, roomName: 'IT Room 2' });
-        pts.push({ x: -2.95, y: UPPER_Y, z: 3.2, roomName: 'Upper Terrace' });
-        pts.push({ x: -3.22, y: UPPER_Y, z: -0.45, roomName: 'Stairs' });
-        pts.push({ x: -3.22, y: 0, z: -2.55, roomName: 'Main Hall' });
+        pts.push({ x: -0.3, y: UPPER_Y, z: -7.0, roomName: 'IT Room 2' });
+        pts.push({ x: -0.3, y: UPPER_Y, z: -5.2, roomName: 'Upper Terrace' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: -4.6, roomName: 'Upper Terrace' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Stairs (Siri)' });
+        pts.push({ x: 1.84, y: 0, z: 2.35, roomName: 'Lower Hall' });
       } else if (st.roomId === 'it-room-1') {
-        pts.push({ x: st.deskX < 0 ? -0.35 : 2.1, y: UPPER_Y, z: 5.0, roomName: 'IT Room 1' });
-        pts.push({ x: -0.25, y: UPPER_Y, z: 4.35, roomName: 'IT Room 1' });
-        pts.push({ x: -1.55, y: UPPER_Y, z: 3.2, roomName: 'Upper Terrace' });
-        pts.push({ x: -3.22, y: UPPER_Y, z: -0.45, roomName: 'Stairs' });
-        pts.push({ x: -3.22, y: 0, z: -2.55, roomName: 'Main Hall' });
+        pts.push({ x: -5.9, y: UPPER_Y, z: -5.9, roomName: 'IT Room 1' });
+        pts.push({ x: -3.6, y: UPPER_Y, z: -4.8, roomName: 'IT Room 1' });
+        pts.push({ x: -2.3, y: UPPER_Y, z: -4.8, roomName: 'Upper Terrace' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: -4.6, roomName: 'Upper Terrace' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Stairs (Siri)' });
+        pts.push({ x: 1.84, y: 0, z: 2.35, roomName: 'Lower Hall' });
       } else if (st.roomId === 'marketing-room') {
-        pts.push({ x: 10.58, y: 0, z: st.deskZ, roomName: 'Marketing Room' });
-        pts.push({ x: 10.58, y: 0, z: -4.35, roomName: 'Marketing Room' });
-        pts.push({ x: 8.4, y: 0, z: -4.35, roomName: 'Main Hall' });
+        pts.push({ x: -10.8, y: 0, z: st.deskZ, roomName: 'Marketing Room' });
+        pts.push({ x: -10.8, y: 0, z: 2.7, roomName: 'Marketing Room' });
+        pts.push({ x: -8.4, y: 0, z: 2.7, roomName: 'Lower Hall' });
       } else {
-        pts.push({ x: -10.55, y: 0, z: -6.9, roomName: 'Video Editor Room' });
-        pts.push({ x: -8.6, y: 0, z: -6.9, roomName: 'Lounge' });
+        pts.push({ x: 7.5, y: 0, z: 1.15, roomName: 'Video Editor Room' });
+        pts.push({ x: 6.55, y: 0, z: 1.4, roomName: 'Lower Lounge' });
+        pts.push({ x: 4.6, y: 0, z: 2.35, roomName: 'Lower Hall' });
       }
       return pts;
     };
 
     const getMdSirToLowerHallPts = (): RouteWaypoint[] => [
-      { x: -10.92, y: UPPER_Y, z: 1.35, roomName: 'MD Sir Room', activityText: 'Leaving Desk' },
-      { x: -7.8, y: UPPER_Y, z: 2.55, roomName: 'MD Sir Room' },
-      { x: -4.5, y: UPPER_Y, z: 2.55, roomName: 'Upper Terrace' },
-      { x: -3.22, y: UPPER_Y, z: -0.45, roomName: 'Stairs' },
-      { x: -3.22, y: 0, z: -2.55, roomName: 'Main Hall' },
+      { x: 7.15, y: UPPER_Y, z: -0.62, roomName: 'MD Sir Room', activityText: 'Leaving Desk' },
+      { x: 3.85, y: UPPER_Y, z: -0.85, roomName: 'MD Sir Room' },
+      { x: 1.84, y: UPPER_Y, z: -0.85, roomName: 'Upper Terrace' },
+      { x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Stairs (Siri)' },
+      { x: 1.84, y: 0, z: 2.35, roomName: 'Lower Hall' },
     ];
 
     const reversePathToDesk = (exitPts: RouteWaypoint[]): RouteWaypoint[] =>
@@ -4383,23 +4780,19 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       .filter((st) => st.id !== 'st-choity' && st.id !== 'st-ovi')
       .sort((a, b) => (a.isTeamLead ? -1 : b.isTeamLead ? 1 : 0)); // Rakib Sir leads front Imam spot
 
-    const saffZCoords = [-0.08, 0.28, 0.64, 1.0, 1.36, 1.72];
-    const saffXRows = [-0.72, 0.22, 1.15];
+    const saffZCoords = [-3.72, -3.36, -3.0, -2.64, -2.28, -1.92];
+    const saffXRows = [-0.8, 0.05, 0.9];
 
     prayerParticipants.forEach((st, idx) => {
       const isImam = idx === 0;
       const mIdx = idx - 1;
       const row = isImam ? -1 : Math.floor(mIdx / 6);
       const col = isImam ? 0 : mIdx % 6;
-      const saffX = isImam ? -1.78 : saffXRows[Math.min(2, row)];
-      const saffZ = isImam ? 0.8 : saffZCoords[col];
+      const saffX = isImam ? -1.65 : saffXRows[Math.min(2, row)];
+      const saffZ = isImam ? -2.85 : saffZCoords[col];
 
       const pts = getRoomToUpperTerracePts(st);
-      if (st.floorLevel !== 'lower') {
-        pts.push({ x: saffX + 0.35, y: UPPER_Y, z: 2.12, roomName: 'Prayer Area' });
-      } else {
-        pts.push({ x: 1.55, y: UPPER_Y, z: 1.95, roomName: 'Prayer Area' });
-      }
+      pts.push({ x: saffX + 0.35, y: UPPER_Y, z: -1.55, roomName: 'Prayer Area' });
       pts.push({
         x: saffX,
         y: UPPER_Y,
@@ -4427,13 +4820,13 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     });
 
     // Ovijit joins Jamaat back row spot during 1:00 PM Prayer
-    const ovijitPrayerSaffX = 1.65;
-    const ovijitPrayerSaffZ = 0.8;
+    const ovijitPrayerSaffX = 1.35;
+    const ovijitPrayerSaffZ = -2.85;
     const ovijitPrayerPts: RouteWaypoint[] = [
-      { x: -6.2, y: 0, z: -1.6, roomName: 'Lounge Sofa', activityText: 'Heading to Prayer' },
-      { x: -3.22, y: 0, z: -2.55, roomName: 'Stairs' },
-      { x: -3.22, y: UPPER_Y, z: -0.45, roomName: 'Upper Terrace' },
-      { x: 1.65, y: UPPER_Y, z: 2.05, roomName: 'Prayer Area' },
+      { x: 5.05, y: 0, z: 1.45, roomName: 'Lounge Sofa', activityText: 'Heading to Prayer' },
+      { x: 1.84, y: 0, z: 2.35, roomName: 'Stairs (Siri)' },
+      { x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Upper Terrace' },
+      { x: 1.45, y: UPPER_Y, z: -1.55, roomName: 'Prayer Area' },
       {
         x: ovijitPrayerSaffX,
         y: UPPER_Y,
@@ -4461,48 +4854,50 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     // 2) 1:08–1:30 PM KITCHEN LUNCH WALKERS (Staggered: Plate -> Wash Hands -> Rice from Ovijit -> Curry from Khala -> Back to Own Desk & Eat)
     const lunchWalkers: ArticulatedWalker[] = [];
     const kitchenSequencePts = (backToHallPt: RouteWaypoint): RouteWaypoint[] => [
-      { x: -7.55, y: 0, z: -7.35, roomName: 'Kitchen Entrance', activityText: 'Entering Kitchen' },
+      { x: 5.15, y: 0, z: 5.15, roomName: 'Kitchen Entrance', activityText: 'Entering Kitchen' },
+      { x: 5.15, y: 0, z: 6.4, roomName: 'Kitchen', activityText: 'Walking to Plate Stack' },
       {
-        x: -10.02,
+        x: 8.12,
         y: 0,
-        z: -9.58,
+        z: 8.75,
         pause: 0.85,
         action: 'plate',
-        faceYaw: -Math.PI / 2,
+        faceYaw: Math.PI / 2,
         roomName: 'Kitchen',
         activityText: 'Taking Plate',
       },
       {
-        x: -9.3,
+        x: 6.85,
         y: 0,
-        z: -9.88,
+        z: 9.75,
         pause: 1.25,
         action: 'wash',
-        faceYaw: Math.PI,
+        faceYaw: 0,
         roomName: 'Kitchen Sink',
         activityText: 'Washing Hands',
       },
       {
-        x: -8.1,
+        x: 5.55,
         y: 0,
-        z: -9.28,
+        z: 9.15,
         pause: 1.15,
         action: 'rice',
-        faceYaw: Math.PI,
+        faceYaw: 0,
         roomName: 'Kitchen',
         activityText: 'Taking Rice (Ovijit)',
       },
       {
-        x: -6.85,
+        x: 4.15,
         y: 0,
-        z: -9.28,
+        z: 9.15,
         pause: 1.15,
         action: 'curry',
-        faceYaw: Math.PI,
+        faceYaw: 0,
         roomName: 'Kitchen',
         activityText: 'Taking Curry (Khala)',
       },
-      { x: -7.45, y: 0, z: -7.35, roomName: 'Main Hall', activityText: 'Carrying Lunch to Desk' },
+      { x: 5.15, y: 0, z: 6.4, roomName: 'Kitchen', activityText: 'Exiting Kitchen' },
+      { x: 5.15, y: 0, z: 5.15, roomName: 'Lower Hall', activityText: 'Carrying Lunch to Desk' },
       backToHallPt,
     ];
 
@@ -4557,7 +4952,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       )
     );
 
-    // 3) 4:15 PM CLOSING EXIT WALKERS (Reception Khata Sign -> Biometric Fingerprint Scan -> Exit Outside)
+    // 3) 4:15 PM CLOSING EXIT WALKERS (Reception Khata Sign -> Biometric Fingerprint Scan -> Main Door Exit)
     const closingWalkers: ArticulatedWalker[] = [];
     const exitQueueStations = [...activeEmployeeStations].sort((a, b) =>
       a.isTeamLead ? 1 : b.isTeamLead ? -1 : 0
@@ -4565,38 +4960,35 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
 
     const appendCommonExitPts = (pts: RouteWaypoint[]): RouteWaypoint[] => [
       ...pts,
-      { x: 7.75, y: 0, z: 2.55, roomName: 'Reception', activityText: 'Walking to Reception' },
+      { x: -5.95, y: 0, z: -0.65, roomName: 'Reception', activityText: 'Walking to Reception' },
       {
-        x: 7.68,
+        x: -5.88,
         y: 0,
-        z: 3.68,
+        z: -1.85,
         pause: 1.35,
         action: 'sign',
-        faceYaw: 0,
+        faceYaw: Math.PI / 2,
         roomName: 'Reception Khata',
         activityText: 'Signing Exit Khata',
       },
-      { x: 7.9, y: 0, z: 2.65, roomName: 'Reception', activityText: 'Heading to Exit Door' },
-      { x: 10.55, y: 0, z: 2.65, roomName: 'Exit Corridor', activityText: 'Heading to Scanner' },
+      { x: -7.5, y: 0, z: -2.08, roomName: 'Exit Archway', activityText: 'Heading to Scanner' },
       {
-        x: 11.42,
+        x: -9.28,
         y: 0,
-        z: 4.24,
+        z: -2.3,
         pause: 1.15,
         action: 'finger',
-        faceYaw: Math.PI / 2,
+        faceYaw: Math.PI,
         roomName: 'Exit Door',
         activityText: 'Biometric Finger Scan',
       },
-      { x: 11.45, y: 0, z: 5.1, roomName: 'Main Door', activityText: 'Exiting Office' },
-      { x: 14.8, y: 0, z: 5.1, roomName: 'Outside Building', activityText: 'Left for Home' },
+      { x: -9.4, y: 0, z: -2.08, roomName: 'Main Door', activityText: 'Exiting Office' },
+      { x: -12.4, y: 0, z: -2.08, roomName: 'Outside Building', activityText: 'Left for Home' },
     ];
 
     exitQueueStations.forEach((st, qIdx) => {
       const toHall = getRoomToLowerHallPts(st);
-      if (st.roomId !== 'marketing-room' && st.floorLevel === 'lower') {
-        toHall.push({ x: 1.5, y: 0, z: -3.5, roomName: 'Main Hall' });
-      }
+      toHall.push({ x: -2.5, y: 0, z: 0.8, roomName: 'Lower Hall' });
       closingWalkers.push(
         createArticulatedWalker(
           st.id,
@@ -4622,14 +5014,18 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         0x27272a,
         false,
         1.4 + exitQueueStations.length * 1.45,
-        appendCommonExitPts(getMdSirToLowerHallPts()),
+        appendCommonExitPts([
+          ...getMdSirToLowerHallPts(),
+          { x: -2.5, y: 0, z: 0.8, roomName: 'Lower Hall' },
+        ]),
         1.55
       )
     );
 
     const ovijitExitBuilt = buildRouteSegments(
       appendCommonExitPts([
-        { x: -1.5, y: 0, z: -4.5, roomName: 'Main Hall', activityText: 'Heading to Khata' },
+        { x: 5.05, y: 0, z: 1.45, roomName: 'Lounge', activityText: 'Leaving Sofa' },
+        { x: -2.5, y: 0, z: 0.8, roomName: 'Lower Hall', activityText: 'Heading to Khata' },
       ]),
       1.6
     );
@@ -4649,26 +5045,39 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     const pointerNdc = new THREE.Vector2();
     let lastHoverCheck = 0;
 
-    const getStationFromPointer = (clientX: number, clientY: number): string | null => {
+    const getRaycastTargetFromPointer = (
+      clientX: number,
+      clientY: number
+    ): { stationId: string | null; cctvId: string | null } => {
       const rect = renderer.domElement.getBoundingClientRect();
-      if (!rect.width || !rect.height) return null;
+      if (!rect.width || !rect.height) return { stationId: null, cctvId: null };
       pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(raycastTargets, false);
       if (hits.length > 0) {
-        return (hits[0].object.userData?.stationId as string) || null;
+        const cctvHit = hits.find((h) => Boolean(h.object.userData?.cctvId));
+        if (cctvHit) {
+          return {
+            stationId: null,
+            cctvId: (cctvHit.object.userData?.cctvId as string) || null,
+          };
+        }
+        return {
+          stationId: (hits[0].object.userData?.stationId as string) || null,
+          cctvId: null,
+        };
       }
-      return null;
+      return { stationId: null, cctvId: null };
     };
 
     const handlePointerMove = (e: PointerEvent) => {
       const now = performance.now();
       if (now - lastHoverCheck < 55) return;
       lastHoverCheck = now;
-      const hitId = getStationFromPointer(e.clientX, e.clientY);
-      renderer.domElement.style.cursor = hitId ? 'pointer' : 'grab';
-      setHoveredStationId((prev) => (prev === hitId ? prev : hitId));
+      const { stationId, cctvId } = getRaycastTargetFromPointer(e.clientX, e.clientY);
+      renderer.domElement.style.cursor = stationId || cctvId ? 'pointer' : 'grab';
+      setHoveredStationId((prev) => (prev === stationId ? prev : stationId));
     };
 
     let downPos = { x: 0, y: 0 };
@@ -4678,9 +5087,13 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     const handlePointerUp = (e: PointerEvent) => {
       const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
       if (dist > 6) return; // Ignore orbit drags
-      const hitId = getStationFromPointer(e.clientX, e.clientY);
-      if (hitId) {
-        const found = stationsRef.current.find((s) => s.id === hitId);
+      const { stationId, cctvId } = getRaycastTargetFromPointer(e.clientX, e.clientY);
+      if (cctvId) {
+        handleSelectCctv(cctvId);
+        return;
+      }
+      if (stationId) {
+        const found = stationsRef.current.find((s) => s.id === stationId);
         if (found) handleFocusStation(found);
       }
     };
@@ -4755,13 +5168,15 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       const lookX = eyeX + fwdX * lookDist;
       const lookY = eyeY + lookYOffset;
       const lookZ = eyeZ + fwdZ * lookDist;
-      const roomOrbitX = eyeX - fwdX * 2.15 + 0.55;
-      const roomOrbitY = eyeY + 1.15;
-      const roomOrbitZ = eyeZ - fwdZ * 2.15 + 0.55;
+      const roomOrbitX = eyeX - fwdX * 1.55 + 0.35;
+      const roomOrbitY = eyeY + 1.05;
+      const roomOrbitZ = eyeZ - fwdZ * 1.55 + 0.35;
       if (existing) {
         existing.eyeX = eyeX;
         existing.eyeY = eyeY;
         existing.eyeZ = eyeZ;
+        existing.fwdX = fwdX;
+        existing.fwdZ = fwdZ;
         existing.lookX = lookX;
         existing.lookY = lookY;
         existing.lookZ = lookZ;
@@ -4773,6 +5188,8 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
           eyeX,
           eyeY,
           eyeZ,
+          fwdX,
+          fwdZ,
           lookX,
           lookY,
           lookZ,
@@ -4781,6 +5198,43 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
           roomOrbitZ,
         };
       }
+    };
+
+    const lastEyeFollow = {
+      personId: null as string | null,
+      snapNonce: -1,
+      x: 0,
+      y: 0,
+      z: 0,
+    };
+
+    const lastCctvFollow = {
+      cctvId: null as string | null,
+      snapNonce: -1,
+    };
+
+    // Preallocated 3D world positions for live above-head employee name badges (zero GC in tick)
+    const headWorldPositions: Record<string, THREE.Vector3> = {
+      'actor-md-sir': new THREE.Vector3(7.15, UPPER_Y + 1.44, -0.62),
+      'actor-ovijit': new THREE.Vector3(5.05, 1.36, 0.86),
+      'actor-khala': new THREE.Vector3(-0.25, 0.85, 6.75),
+    };
+    currentStations.forEach((st) => {
+      const baseY = st.floorLevel === 'lower' ? 0 : UPPER_Y;
+      headWorldPositions[st.id] = new THREE.Vector3(
+        st.deskX + Math.sin(st.facingYaw) * 0.53,
+        baseY + 1.44,
+        st.deskZ + Math.cos(st.facingYaw) * 0.53
+      );
+    });
+    const headActiveSet = new Set<string>();
+    const setLiveHeadPos = (id: string, x: number, y: number, z: number) => {
+      if (!headWorldPositions[id]) {
+        headWorldPositions[id] = new THREE.Vector3(x, y, z);
+      } else {
+        headWorldPositions[id].set(x, y, z);
+      }
+      headActiveSet.add(id);
     };
 
     const resetWalkerLimbs = (wk: ArticulatedWalker) => {
@@ -4930,10 +5384,13 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       potLid.visible = !lunchMode;
       tapWaterMesh.visible = lunchMode;
 
-      // Keep track of which heads are hidden ONLY during active Eye-Level POV
+      // Keep track of which heads are visible & where overhead employee name pills sit
       const curSelectedPerson = selectedPersonIdRef.current;
+      const curSelectedCctv = selectedCctvIdRef.current;
       const curPov = povModeRef.current;
       const headHiddenMap = new Map<string, THREE.Group>();
+      headActiveSet.clear();
+      cctvRecLedMat.emissiveIntensity = 0.45 + (Math.sin(elapsed * 4.2) * 0.5 + 0.5) * 1.15;
 
       // Build walker start/finish lookup maps
       const prayerWalkerById = new Map<string, ArticulatedWalker>();
@@ -5027,12 +5484,13 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
             off.rightArm.rotation.x = 0;
           }
 
-          // Update Eye-Level Anchor & Live Directory Status when seated
+          // Update Eye-Level Anchor & Overhead Name Badge when seated
           const seatX = off.deskX + Math.sin(off.facingYaw) * 0.53;
           const seatZ = off.deskZ + Math.cos(off.facingYaw) * 0.53;
           const fwdX = -Math.sin(off.facingYaw);
           const fwdZ = -Math.cos(off.facingYaw);
           setActorAnchor(off.stationId, seatX, off.deskY + 1.09, seatZ, fwdX, fwdZ, -0.14);
+          setLiveHeadPos(off.stationId, seatX, off.deskY + 1.44, seatZ);
 
           if (!st.isOpenDesk && !st.patrolRoaming) {
             const stayForPrayer = prayerMode && (st.id === 'st-choity' || st.id === 'st-ovi');
@@ -5138,7 +5596,8 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
           mdLeftArm.rotation.x = Math.sin(elapsed * 3.2) * 0.05;
           mdRightArm.rotation.x = Math.cos(elapsed * 3.5) * 0.05;
         }
-        setActorAnchor('actor-md-sir', -10.92, UPPER_Y + 1.09, 1.35, 1, 0, -0.1);
+        setActorAnchor('actor-md-sir', 7.15, UPPER_Y + 1.09, -0.62, 0, -1, -0.1);
+        setLiveHeadPos('actor-md-sir', 7.15, UPPER_Y + 1.44, -0.62);
         liveDirectoryRef.current['actor-md-sir'] = {
           currentRoom: 'MD Sir Room',
           activity: mdEating
@@ -5156,17 +5615,18 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         acFanRotors[a].rotation.z += delta * acSpeed;
       }
 
-      // 2c. Khala Dynamic State: Cooking (11AM-1PM) vs Serving Curry (1:08-1:30PM) vs Sleeping on Floor Mat
+      // 2c. Khala Dynamic State: Cooking (11AM-1PM) vs Serving Curry (1:08-1:30PM) vs Sleeping on Bed in Ovijit Room
       khalaHeadGrp.visible = true;
       if (lunchMode) {
         napNook.visible = false;
-        khalaGrp.position.set(-6.85, 0, -9.96);
-        khalaGrp.rotation.set(0, Math.PI, 0); // Facing +Z toward staff queuing with plates
+        khalaGrp.position.set(4.15, 0, 9.78);
+        khalaGrp.rotation.set(0, 0, 0); // Facing -Z toward staff queuing with plates
         kRightArm.rotation.x = -0.5 + Math.sin(elapsed * 5.2) * 0.22;
         kRightArm.rotation.z = 0;
         kTorso.scale.z = 1;
         headHiddenMap.set('actor-khala', khalaHeadGrp);
-        setActorAnchor('actor-khala', -6.85, 1.32, -9.96, 0, 1, -0.18);
+        setActorAnchor('actor-khala', 4.15, 1.32, 9.78, 0, -1, -0.18);
+        setLiveHeadPos('actor-khala', 4.15, 1.62, 9.78);
         liveDirectoryRef.current['actor-khala'] = {
           currentRoom: 'Kitchen',
           activity: 'Serving Curry (Torkari)',
@@ -5174,13 +5634,14 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         };
       } else if (khalaCookingActive) {
         napNook.visible = false;
-        khalaGrp.position.set(-6.85, 0, -9.92);
-        khalaGrp.rotation.set(0, 0, 0); // Facing -Z Chula stove
+        khalaGrp.position.set(4.15, 0, 9.75);
+        khalaGrp.rotation.set(0, Math.PI, 0); // Facing +Z Chula stove
         kRightArm.rotation.x = Math.sin(elapsed * 4.5) * 0.16;
         kRightArm.rotation.z = Math.cos(elapsed * 3.5) * 0.1;
         kTorso.scale.z = 1;
         headHiddenMap.set('actor-khala', khalaHeadGrp);
-        setActorAnchor('actor-khala', -6.85, 1.32, -9.92, 0, -1, -0.18);
+        setActorAnchor('actor-khala', 4.15, 1.32, 9.75, 0, 1, -0.18);
+        setLiveHeadPos('actor-khala', 4.15, 1.62, 9.75);
         liveDirectoryRef.current['actor-khala'] = {
           currentRoom: 'Kitchen',
           activity: 'Cooking at Chula (11AM–1PM)',
@@ -5188,14 +5649,15 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         };
       } else {
         napNook.visible = true;
-        khalaGrp.position.set(-9.15, 0.17, -2.83);
+        khalaGrp.position.set(-0.25, 0.42, 6.65);
         khalaGrp.rotation.set(Math.PI / 2, 0, 0);
         kRightArm.rotation.set(0, 0, 0);
         kTorso.scale.z = 1 + Math.sin(elapsed * 1.6) * 0.025;
         headHiddenMap.set('actor-khala', khalaHeadGrp);
-        setActorAnchor('actor-khala', -9.15, 0.34, -2.83, 0, 1, 0.12);
+        setActorAnchor('actor-khala', -0.25, 0.56, 6.65, 0, 1, 0.08);
+        setLiveHeadPos('actor-khala', -0.25, 0.86, 6.75);
         liveDirectoryRef.current['actor-khala'] = {
-          currentRoom: 'Rest Mat (Main Hall)',
+          currentRoom: 'Ovijit Room (Bed)',
           activity: closingMode ? 'Off Duty / Resting' : 'Sleeping / Resting (No Duty)',
           tone: 'slate',
         };
@@ -5215,8 +5677,8 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         // Ovijit stands at Kitchen Rice Cauldron serving Rice (vath) to staff
         ovijitRoot.visible = true;
         oServeSpoon.visible = true;
-        ovijitRoot.position.set(-8.1, 0, -9.96);
-        ovijitRoot.rotation.y = 0; // Facing +Z toward queue
+        ovijitRoot.position.set(5.55, 0, 9.75);
+        ovijitRoot.rotation.y = Math.PI; // Facing -Z toward queue
         ovijitBody.position.y = 0;
         ovijitUpper.rotation.x = 0;
         oLeftLeg.rotation.x = 0;
@@ -5225,7 +5687,8 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         oRightArm.rotation.set(-0.75 + Math.sin(elapsed * 5.0) * 0.24, 0, 0);
         oHeadGrp.rotation.set(0.15, Math.sin(elapsed * 1.6) * 0.15, 0);
         headHiddenMap.set('actor-ovijit', oHeadGrp);
-        setActorAnchor('actor-ovijit', -8.1, 1.26, -9.96, 0, 1, -0.18);
+        setActorAnchor('actor-ovijit', 5.55, 1.26, 9.75, 0, -1, -0.18);
+        setLiveHeadPos('actor-ovijit', 5.55, 1.58, 9.75);
         liveDirectoryRef.current['actor-ovijit'] = {
           currentRoom: 'Kitchen',
           activity: 'Serving Rice (Vath) · 1:08–1:30',
@@ -5236,9 +5699,10 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         const oLocal = phaseElapsed - oDelay;
         if (oLocal < 0) {
           ovijitRoot.visible = true;
-          ovijitRoot.position.set(-6.2, 0, -1.24);
-          ovijitRoot.rotation.y = Math.PI;
-          setActorAnchor('actor-ovijit', -6.2, 1.06, -1.24, 0, -1, -0.05);
+          ovijitRoot.position.set(5.05, 0, 0.86);
+          ovijitRoot.rotation.y = 0;
+          setActorAnchor('actor-ovijit', 5.05, 1.06, 0.86, 0, 1, -0.05);
+          setLiveHeadPos('actor-ovijit', 5.05, 1.38, 0.86);
           liveDirectoryRef.current['actor-ovijit'] = {
             currentRoom: 'Lounge Sofa',
             activity: 'Preparing to Leave',
@@ -5288,6 +5752,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
           }
           headHiddenMap.set('actor-ovijit', oHeadGrp);
           setActorAnchor('actor-ovijit', wx, wy + 1.26, wz, Math.sin(seg.yaw), Math.cos(seg.yaw), -0.08);
+          setLiveHeadPos('actor-ovijit', wx, wy + 1.56, wz);
           liveDirectoryRef.current['actor-ovijit'] = {
             currentRoom: seg.roomName || 'Reception',
             activity: seg.activityText || 'Heading Home',
@@ -5365,6 +5830,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
           Math.cos(moveYaw),
           isSittingPhone ? -0.32 : -0.1
         );
+        setLiveHeadPos('actor-ovijit', ox, oy + (isSittingPhone ? 1.36 : 1.56), oz);
         const minsLeft = Math.max(0, Math.ceil((OVIJIT_ROUND_START_T - cycleT) / 60));
         liveDirectoryRef.current['actor-ovijit'] = {
           currentRoom: wpA.room,
@@ -5401,6 +5867,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
               Math.cos(wk.endYaw),
               -0.25
             );
+            setLiveHeadPos(wk.personId, wk.endX, wk.endY + 1.52 + wk.body.position.y, wk.endZ);
             liveDirectoryRef.current[wk.personId] = {
               currentRoom: 'Prayer Area',
               activity: w === 0 ? 'Leading Jamaat (Imam)' : 'Praying Jamaat',
@@ -5446,6 +5913,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
               Math.cos(seg.yaw),
               -0.1
             );
+            setLiveHeadPos(wk.personId, wx, wy + 1.54 + wk.body.position.y, wz);
             liveDirectoryRef.current[wk.personId] = {
               currentRoom: seg.roomName || 'Upper Terrace',
               activity: 'Going for Jamaat',
@@ -5542,6 +6010,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
             Math.cos(seg.yaw),
             seg.action === 'wash' ? -0.35 : -0.14
           );
+          setLiveHeadPos(wk.personId, wx, wy + 1.54 + wk.body.position.y, wz);
           liveDirectoryRef.current[wk.personId] = {
             currentRoom: seg.roomName || 'Kitchen',
             activity: seg.activityText || 'Getting Lunch',
@@ -5625,6 +6094,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
             Math.cos(seg.yaw),
             -0.1
           );
+          setLiveHeadPos(wk.personId, wx, wy + 1.54 + wk.body.position.y, wz);
           liveDirectoryRef.current[wk.personId] = {
             currentRoom: seg.roomName || 'Reception',
             activity: seg.activityText || 'Heading Home',
@@ -5633,8 +6103,9 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         }
       }
 
-      // 3. Camera Controller: Eye-Level First-Person POV vs Room View vs Preset Glide
-      const targetFov = curPov === 'eye' ? 56 : 42;
+      // 3. Camera Controller: Stationary 360° Eye-Level POV | Doorway CCTV Full-Room View | Room View | Overview
+      const targetFov =
+        curPov === 'eye' ? eyeFovRef.current : curPov === 'cctv' ? cctvFovRef.current : 42;
       if (Math.abs(camera.fov - targetFov) > 0.1) {
         camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 7, delta);
         camera.updateProjectionMatrix();
@@ -5645,11 +6116,21 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         lastAppliedFov = targetFov;
       }
 
-      if (curPov === 'eye') {
-        controls.minDistance = 0.08;
-        controls.maxPolarAngle = Math.PI * 0.62;
+      if (curPov === 'eye' || curPov === 'cctv') {
+        controls.minDistance = 0.02;
+        controls.maxDistance = 0.032;
+        controls.enableZoom = false;
+        controls.enablePan = false;
+        controls.rotateSpeed = -0.55;
+        controls.minPolarAngle = 0.06;
+        controls.maxPolarAngle = Math.PI - 0.06;
       } else {
         controls.minDistance = 2.6;
+        controls.maxDistance = 30;
+        controls.enableZoom = true;
+        controls.enablePan = true;
+        controls.rotateSpeed = 1.0;
+        controls.minPolarAngle = 0.18;
         controls.maxPolarAngle = Math.PI * 0.455;
       }
 
@@ -5657,37 +6138,92 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       const activeAnchor = curSelectedPerson
         ? actorCameraTargetRef.current[curSelectedPerson]
         : undefined;
+      const activeCctvSpec = curSelectedCctv
+        ? CCTV_CAMERAS.find((c) => c.id === curSelectedCctv)
+        : undefined;
 
-      if (curPov === 'eye' && povFollowingRef.current && activeAnchor) {
+      if (curPov === 'cctv' && activeCctvSpec) {
+        lastEyeFollow.personId = null;
         goal.active = false;
-        _eyeVecTmp.set(activeAnchor.eyeX, activeAnchor.eyeY, activeAnchor.eyeZ);
-        _lookVecTmp.set(activeAnchor.lookX, activeAnchor.lookY, activeAnchor.lookZ);
-        camera.position.x = THREE.MathUtils.damp(camera.position.x, _eyeVecTmp.x, 7.5, delta);
-        camera.position.y = THREE.MathUtils.damp(camera.position.y, _eyeVecTmp.y, 7.5, delta);
-        camera.position.z = THREE.MathUtils.damp(camera.position.z, _eyeVecTmp.z, 7.5, delta);
-        controls.target.x = THREE.MathUtils.damp(controls.target.x, _lookVecTmp.x, 7.5, delta);
-        controls.target.y = THREE.MathUtils.damp(controls.target.y, _lookVecTmp.y, 7.5, delta);
-        controls.target.z = THREE.MathUtils.damp(controls.target.z, _lookVecTmp.z, 7.5, delta);
-      } else if (goal.active) {
-        _targetCamPos.set(...goal.pos);
-        _targetControlsLook.set(...goal.target);
-        camera.position.x = THREE.MathUtils.damp(camera.position.x, _targetCamPos.x, 5.5, delta);
-        camera.position.y = THREE.MathUtils.damp(camera.position.y, _targetCamPos.y, 5.5, delta);
-        camera.position.z = THREE.MathUtils.damp(camera.position.z, _targetCamPos.z, 5.5, delta);
-        controls.target.x = THREE.MathUtils.damp(controls.target.x, _targetControlsLook.x, 5.5, delta);
-        controls.target.y = THREE.MathUtils.damp(controls.target.y, _targetControlsLook.y, 5.5, delta);
-        controls.target.z = THREE.MathUtils.damp(controls.target.z, _targetControlsLook.z, 5.5, delta);
+        const needCctvSnap =
+          lastCctvFollow.cctvId !== curSelectedCctv ||
+          lastCctvFollow.snapNonce !== cctvSnapNonceRef.current;
+        if (needCctvSnap) {
+          _lookVecTmp
+            .set(
+              activeCctvSpec.lookAt[0] - activeCctvSpec.lensPos[0],
+              activeCctvSpec.lookAt[1] - activeCctvSpec.lensPos[1],
+              activeCctvSpec.lookAt[2] - activeCctvSpec.lensPos[2]
+            )
+            .normalize()
+            .multiplyScalar(0.025);
+          controls.target.set(...activeCctvSpec.lensPos);
+          camera.position.copy(controls.target).sub(_lookVecTmp);
+        } else {
+          _lookVecTmp.copy(camera.position).sub(controls.target);
+          if (_lookVecTmp.lengthSq() < 1e-6) {
+            _lookVecTmp.set(0, 0.25, 0.25);
+          }
+          _lookVecTmp.normalize().multiplyScalar(0.025);
+          controls.target.set(...activeCctvSpec.lensPos);
+          camera.position.copy(controls.target).add(_lookVecTmp);
+        }
+        lastCctvFollow.cctvId = curSelectedCctv;
+        lastCctvFollow.snapNonce = cctvSnapNonceRef.current;
+      } else if (curPov === 'eye' && activeAnchor) {
+        lastCctvFollow.cctvId = null;
+        goal.active = false;
+        const needSnap =
+          lastEyeFollow.personId !== curSelectedPerson ||
+          lastEyeFollow.snapNonce !== eyeSnapNonceRef.current;
+        if (needSnap) {
+          const fx = activeAnchor.fwdX || 0;
+          const fz = activeAnchor.fwdZ || -1;
+          controls.target.set(activeAnchor.eyeX, activeAnchor.eyeY, activeAnchor.eyeZ);
+          camera.position.set(
+            activeAnchor.eyeX - fx * 0.025,
+            activeAnchor.eyeY + 0.004,
+            activeAnchor.eyeZ - fz * 0.025
+          );
+        } else {
+          // Keep user's 360-degree look angle locked strictly onto the person's stationary eye point
+          _lookVecTmp.copy(camera.position).sub(controls.target);
+          if (_lookVecTmp.lengthSq() < 1e-6) {
+            _lookVecTmp.set(-(activeAnchor.fwdX || 0), 0.004, -(activeAnchor.fwdZ || -1));
+          }
+          _lookVecTmp.normalize().multiplyScalar(0.025);
+          controls.target.set(activeAnchor.eyeX, activeAnchor.eyeY, activeAnchor.eyeZ);
+          camera.position.copy(controls.target).add(_lookVecTmp);
+        }
+        lastEyeFollow.personId = curSelectedPerson;
+        lastEyeFollow.snapNonce = eyeSnapNonceRef.current;
+        lastEyeFollow.x = activeAnchor.eyeX;
+        lastEyeFollow.y = activeAnchor.eyeY;
+        lastEyeFollow.z = activeAnchor.eyeZ;
+      } else {
+        lastEyeFollow.personId = null;
+        lastCctvFollow.cctvId = null;
+        if (goal.active) {
+          _targetCamPos.set(...goal.pos);
+          _targetControlsLook.set(...goal.target);
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, _targetCamPos.x, 5.5, delta);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, _targetCamPos.y, 5.5, delta);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, _targetCamPos.z, 5.5, delta);
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, _targetControlsLook.x, 5.5, delta);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, _targetControlsLook.y, 5.5, delta);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, _targetControlsLook.z, 5.5, delta);
 
-        if (
-          camera.position.distanceTo(_targetCamPos) < 0.04 &&
-          controls.target.distanceTo(_targetControlsLook) < 0.04
-        ) {
-          goal.active = false;
+          if (
+            camera.position.distanceTo(_targetCamPos) < 0.04 &&
+            controls.target.distanceTo(_targetControlsLook) < 0.04
+          ) {
+            goal.active = false;
+          }
         }
       }
 
       controls.update();
-      if (camera.position.y < 0.25) {
+      if (curPov !== 'eye' && curPov !== 'cctv' && camera.position.y < 0.25) {
         camera.position.y = 0.25;
       }
 
@@ -5773,7 +6309,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       roomAnchors.forEach((rm) => {
         const el = roomLabelRefs.current[rm.id];
         if (!el) return;
-        if (curPov === 'eye') {
+        if (curPov === 'eye' || curPov === 'cctv') {
           el.style.opacity = '0';
           return;
         }
@@ -5782,12 +6318,64 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         if (!inBounds) {
           el.style.opacity = '0';
         } else {
-          el.style.opacity = camDistToCenter < 9.5 ? '0.45' : '0.9';
+          el.style.opacity = camDistToCenter < 9.5 ? '0.82' : '0.96';
           el.style.transform = `translate(-50%, -50%) translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(
             1
           )}px, 0)`;
         }
       });
+
+      cctvAnchors.forEach((ca) => {
+        const el = cctvLabelRefs.current[ca.id];
+        if (!el) return;
+        if (curPov === 'eye' || curPov === 'cctv') {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          return;
+        }
+        const p = projectToScreen(ca.pos, cw, ch);
+        const inBounds = p.visible && p.x > 16 && p.x < cw - 16 && p.y > 16 && p.y < ch - 16;
+        if (!inBounds) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+        } else {
+          el.style.opacity = '0.95';
+          el.style.pointerEvents = 'auto';
+          el.style.transform = `translate(-50%, -100%) translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(
+            1
+          )}px, 0)`;
+        }
+      });
+
+      const dirList = directoryEntriesRef.current;
+      for (let di = 0; di < dirList.length; di++) {
+        const entry = dirList[di];
+        const el = staffLabelRefs.current[entry.id];
+        if (!el) continue;
+        const headPos = headWorldPositions[entry.id];
+        if (!headPos || !headActiveSet.has(entry.id) || curPov === 'eye') {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          continue;
+        }
+        if (curPov === 'cctv' && camera.position.distanceTo(headPos) > 9.5) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          continue;
+        }
+        const p = projectToScreen(headPos, cw, ch);
+        const inBounds = p.visible && p.x > 16 && p.x < cw - 16 && p.y > 16 && p.y < ch - 16;
+        if (!inBounds) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+        } else {
+          el.style.opacity = '1';
+          el.style.pointerEvents = 'auto';
+          el.style.transform = `translate(-50%, -100%) translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(
+            1
+          )}px, 0)`;
+        }
+      }
 
       if (isSoftwareGl) afterDraw(tick);
       else frameId = window.requestAnimationFrame(tick);
@@ -5802,6 +6390,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       resizeObserver.disconnect();
       controls.removeEventListener('start', onControlStart);
       controls.dispose();
+      renderer.domElement.removeEventListener('wheel', handleEyeWheelZoom);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
@@ -5849,7 +6438,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     ? '1:08 PM – 1:30 PM · Kitchen Lunch (Plate -> Wash Hands -> Rice by Ovijit -> Curry by Khala)'
     : isClosingActive
     ? 'After 4:15 PM · PCs Off, Lights Off · Signing Khata & Fingerprint Exit'
-    : 'Click any person on the left for live Eye-Level POV · Drag to look around';
+    : 'Drag to orbit · Scroll to zoom · Open Staff button for 360° Eye-Level POV';
 
   const phaseBadgeText = isPrayerActive
     ? '1:00 PM Jamaat'
@@ -5860,128 +6449,128 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     : 'Open';
 
   return (
-    <div className="flex-1 flex flex-col lg:flex-row min-h-[490px] sm:min-h-[560px] bg-[#F4F6F9] overflow-hidden select-none">
-      {/* Left Side Employee Name List & Live Room Tracker (Replaces cluttered head labels) */}
-      {showDirectory && (
-        <aside className="w-full lg:w-[248px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-[#CBD5E1] flex flex-col max-h-[225px] lg:max-h-[580px] z-30">
-          <div className="px-3 py-2.5 border-b border-[#E2E8F0] flex items-center justify-between gap-2 bg-[#F8FAFC]">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Users className="w-3.5 h-3.5 text-[#061A3A] shrink-0" />
-              <span className="text-[11.5px] font-bold tracking-wide text-[#061A3A] truncate">
-                Team Directory
-              </span>
-              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#E2E8F0] text-[#334155] tabular-nums">
-                {filteredDirectoryEntries.length}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowDirectory(false)}
-              title="Collapse Employee Directory"
-              className="p-1 rounded hover:bg-[#E2E8F0] text-[#475569] cursor-pointer"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="px-2.5 py-2 border-b border-[#E2E8F0] bg-white">
-            <div className="relative flex items-center">
-              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2 pointer-events-none" />
-              <input
-                type="text"
-                value={personSearch}
-                onChange={(e) => setPersonSearch(e.target.value)}
-                placeholder="Search name or room..."
-                className="w-full pl-7 pr-6 py-1.5 text-[11.5px] rounded-md border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F1E36] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#061A3A]"
-              />
-              {personSearch && (
-                <button
-                  type="button"
-                  onClick={() => setPersonSearch('')}
-                  aria-label="Clear search"
-                  className="absolute right-1.5 p-0.5 text-[#64748B] hover:text-[#061A3A] cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto divide-y divide-[#F1F5F9]">
-            {filteredDirectoryEntries.length === 0 ? (
-              <div className="px-3 py-6 text-center text-[11px] text-[#64748B]">
-                No matching staff found.
-              </div>
-            ) : (
-              filteredDirectoryEntries.map((entry) => {
-                const runtime = liveDirectoryStatus[entry.id];
-                const currentRoom = runtime?.currentRoom || entry.baseRoom;
-                const activity = runtime?.activity || entry.role;
-                const isSelected = selectedPersonId === entry.id;
-                const isYou = entry.stationId
-                  ? stations.some(
-                      (s) => s.id === entry.stationId && s.employeeId === currentEmployee.id
-                    )
-                  : false;
-
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    onClick={() => handleSelectDirectoryPerson(entry, 'eye')}
-                    className={`w-full text-left px-3 py-2 transition-colors cursor-pointer flex flex-col gap-0.5 border-l-3 ${
-                      isSelected
-                        ? 'bg-[#061A3A] text-white border-[#C49635]'
-                        : 'bg-white hover:bg-[#F8FAFC] text-[#0F1E36] border-transparent'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${toneDotClass(
-                            runtime?.tone,
-                            entry.isOnLeave,
-                            entry.ipOnline
-                          )}`}
-                        />
-                        <span className="text-[12px] font-bold truncate">
-                          {entry.name}
-                          {isYou ? ' (You)' : ''}
-                        </span>
-                      </div>
-                      <span
-                        className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
-                          isSelected
-                            ? 'bg-white/15 text-[#FDE68A]'
-                            : 'bg-[#F1F5F9] text-[#334155]'
-                        }`}
-                      >
-                        <MapPin className="w-2.5 h-2.5 shrink-0" />
-                        {currentRoom}
-                      </span>
-                    </div>
-                    <div
-                      className={`text-[10.5px] truncate pl-3.5 ${
-                        isSelected ? 'text-[#CBD5E1]' : 'text-[#64748B]'
-                      }`}
-                    >
-                      {activity}
-                      {entry.ipLabel ? ` · ${entry.ipLabel}` : ''}
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </aside>
-      )}
-
-      {/* Main 3D Viewport */}
-      <div className="relative flex-1 min-w-0 min-h-[470px] sm:min-h-[540px] bg-[#F4F6F9] overflow-hidden">
+    <div className="relative flex-1 flex flex-col min-h-[500px] sm:min-h-[580px] bg-[#F4F6F9] overflow-hidden select-none">
+      {/* Full-Canvas 3D Viewport */}
+      <div className="relative flex-1 min-w-0 min-h-[500px] sm:min-h-[580px] bg-[#F4F6F9] overflow-hidden">
         {/* Isolated WebGL Canvas Mount */}
         <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
-        {/* Clean Architectural Room Labels & Closing-Only Hardware Badges (Zero Head Labels) */}
+        {/* Floating Overlay Staff Directory Drawer (opens inside viewport so 3D map stays full-width) */}
+        {showDirectory && (
+          <aside className="absolute top-12 left-3.5 bottom-14 w-[258px] bg-white/96 border border-[#CBD5E1] rounded-xl shadow-2xl flex flex-col z-40 overflow-hidden">
+            <div className="px-3 py-2.5 border-b border-[#E2E8F0] flex items-center justify-between gap-2 bg-[#F8FAFC]">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Users className="w-3.5 h-3.5 text-[#061A3A] shrink-0" />
+                <span className="text-[11.5px] font-bold tracking-wide text-[#061A3A] truncate">
+                  Team Directory
+                </span>
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#E2E8F0] text-[#334155] tabular-nums">
+                  {filteredDirectoryEntries.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDirectory(false)}
+                title="Close Employee Directory"
+                className="p-1 rounded hover:bg-[#E2E8F0] text-[#475569] cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="px-2.5 py-2 border-b border-[#E2E8F0] bg-white">
+              <div className="relative flex items-center">
+                <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={personSearch}
+                  onChange={(e) => setPersonSearch(e.target.value)}
+                  placeholder="Search name or room..."
+                  className="w-full pl-7 pr-6 py-1.5 text-[11.5px] rounded-md border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F1E36] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#061A3A]"
+                />
+                {personSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setPersonSearch('')}
+                    aria-label="Clear search"
+                    className="absolute right-1.5 p-0.5 text-[#64748B] hover:text-[#061A3A] cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-[#F1F5F9]">
+              {filteredDirectoryEntries.length === 0 ? (
+                <div className="px-3 py-6 text-center text-[11px] text-[#64748B]">
+                  No matching staff found.
+                </div>
+              ) : (
+                filteredDirectoryEntries.map((entry) => {
+                  const runtime = liveDirectoryStatus[entry.id];
+                  const currentRoom = runtime?.currentRoom || entry.baseRoom;
+                  const activity = runtime?.activity || entry.role;
+                  const isSelected = selectedPersonId === entry.id;
+                  const isYou = entry.stationId
+                    ? stations.some(
+                        (s) => s.id === entry.stationId && s.employeeId === currentEmployee.id
+                      )
+                    : false;
+
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => handleSelectDirectoryPerson(entry, 'eye')}
+                      className={`w-full text-left px-3 py-2 transition-colors cursor-pointer flex flex-col gap-0.5 border-l-3 ${
+                        isSelected
+                          ? 'bg-[#061A3A] text-white border-[#C49635]'
+                          : 'bg-white hover:bg-[#F8FAFC] text-[#0F1E36] border-transparent'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${toneDotClass(
+                              runtime?.tone,
+                              entry.isOnLeave,
+                              entry.ipOnline
+                            )}`}
+                          />
+                          <span className="text-[12px] font-bold truncate">
+                            {entry.name}
+                            {isYou ? ' (You)' : ''}
+                          </span>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
+                            isSelected
+                              ? 'bg-white/15 text-[#FDE68A]'
+                              : 'bg-[#F1F5F9] text-[#334155]'
+                          }`}
+                        >
+                          <MapPin className="w-2.5 h-2.5 shrink-0" />
+                          {currentRoom}
+                        </span>
+                      </div>
+                      <div
+                        className={`text-[10.5px] truncate pl-3.5 ${
+                          isSelected ? 'text-[#CBD5E1]' : 'text-[#64748B]'
+                        }`}
+                      >
+                        {activity}
+                        {entry.ipLabel ? ` · ${entry.ipLabel}` : ''}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+        )}
+
+        {/* Room Front Labels, Overhead Live Employee Name Badges, Doorway CCTV Buttons & Hardware Badges */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden z-10">
           {OFFICE_ROOMS.map((room) => (
             <div
@@ -5999,6 +6588,70 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
                 {room.label}
               </span>
             </div>
+          ))}
+
+          {/* Above-Head Employee Name Badges (Click any name for 360° Eye-Level POV) */}
+          {directoryEntries.map((entry) => {
+            const runtime = liveDirectoryStatus[entry.id];
+            const isSelected = selectedPersonId === entry.id;
+            const isYou = entry.stationId
+              ? stations.some(
+                  (s) => s.id === entry.stationId && s.employeeId === currentEmployee.id
+                )
+              : false;
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                ref={(el) => {
+                  staffLabelRefs.current[entry.id] = el;
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleSelectDirectoryPerson(entry, 'eye');
+                }}
+                style={{ opacity: 0, left: 0, top: 0, pointerEvents: 'none' }}
+                title={`${entry.name} (${runtime?.currentRoom || entry.baseRoom}) — Click for Eye POV`}
+                className={`absolute will-change-transform inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold whitespace-nowrap shadow-xs border cursor-pointer transition-colors ${
+                  isSelected
+                    ? 'bg-[#061A3A] text-[#FDE68A] border-[#C49635]'
+                    : isYou
+                    ? 'bg-[#FEF3C7]/95 text-[#061A3A] border-[#C49635]'
+                    : 'bg-white/95 text-[#0F1E36] border-[#CBD5E1] hover:bg-[#061A3A] hover:text-white'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${toneDotClass(
+                    runtime?.tone,
+                    entry.isOnLeave,
+                    entry.ipOnline
+                  )}`}
+                />
+                {entry.name}
+              </button>
+            );
+          })}
+
+          {/* Clickable Doorway CCTV Camera Badges */}
+          {CCTV_CAMERAS.map((cam) => (
+            <button
+              key={cam.id}
+              type="button"
+              ref={(el) => {
+                cctvLabelRefs.current[cam.id] = el;
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleSelectCctv(cam.id);
+              }}
+              style={{ opacity: 0, left: 0, top: 0, pointerEvents: 'none' }}
+              title={`Open ${cam.roomLabel} CCTV Full Room View`}
+              className="absolute will-change-transform inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#0F172A]/90 hover:bg-[#DC2626] text-white border border-white/25 shadow-sm text-[9px] font-bold tracking-wide whitespace-nowrap cursor-pointer transition-colors"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shrink-0" />
+              <Cctv className="w-2.5 h-2.5 shrink-0" />
+              <span>CAM</span>
+            </button>
           ))}
 
           {/* Reception Khata & Exit Door Biometric Scanner Badges (Only during 4:15 PM Exit) */}
@@ -6021,7 +6674,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
           </div>
         </div>
 
-        {/* Top-Left Header + Collapsed Directory Toggle + Active Eye-POV HUD */}
+        {/* Top-Left Header + Collapsed Directory Toggle + Active Eye-POV / CCTV HUD */}
         <div className="pointer-events-none absolute top-3 left-3.5 right-3.5 sm:right-auto z-30 flex flex-col gap-2 max-w-[540px]">
           <div className="flex items-start gap-2.5">
             {!showDirectory && (
@@ -6051,6 +6704,61 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Active Doorway CCTV Full-Room Feed HUD */}
+          {povMode === 'cctv' && selectedCctvSpec && (
+            <div className="pointer-events-auto bg-[#0F172A]/95 text-white border border-[#334155] rounded-lg shadow-lg px-2.5 py-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+              <div className="flex items-center gap-1.5 pr-2 border-r border-white/15">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600/90 text-[9.5px] font-extrabold tracking-wider">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                  REC
+                </span>
+                <Cctv className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                <div className="leading-tight">
+                  <div className="font-bold text-white">
+                    CCTV · {selectedCctvSpec.roomLabel}
+                  </div>
+                  <div className="text-[9.5px] text-[#94A3B8]">
+                    Drag to pan/tilt inside room · Scroll to zoom
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleStepCctv(-1)}
+                  title="Previous Room CCTV"
+                  className="p-1 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleStepCctv(1)}
+                  title="Next Room CCTV"
+                  className="p-1 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectCctv(selectedCctvSpec.id)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold bg-white/10 hover:bg-white/20 text-[#FDE68A] cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Re-center
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectPreset('overview')}
+                  className="inline-flex items-center gap-0.5 px-2 py-1 rounded text-[10px] font-semibold bg-white/15 hover:bg-red-600 text-white cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                  Exit
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Selected Person Eye-Level POV Bar */}
           {selectedPersonEntry && (
@@ -6102,7 +6810,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
                   <Monitor className="w-3 h-3" />
                   Room View
                 </button>
-                {povMode === 'eye' && !povFollowing && (
+                {povMode === 'eye' && (
                   <button
                     type="button"
                     onClick={() => handleSelectDirectoryPerson(selectedPersonEntry, 'eye')}

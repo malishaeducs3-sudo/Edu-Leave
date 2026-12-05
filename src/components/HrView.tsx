@@ -133,6 +133,7 @@ export const HrView: React.FC<HrViewProps> = ({
   onChangeIpNodes,
 }) => {
   const [activeBox, setActiveBox] = useState<HrSectionBox>('approvals');
+  const [showHrIpPanel, setShowHrIpPanel] = useState(false);
   const [focusedStationRequest, setFocusedStationRequest] = useState<{
     stationId: string;
     nonce: number;
@@ -804,27 +805,43 @@ export const HrView: React.FC<HrViewProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="bg-white border border-[#EAE5DA] rounded-2xl overflow-hidden flex flex-col xl:flex-row min-h-[540px]"
+            className="bg-white border border-[#EAE5DA] rounded-2xl overflow-hidden flex flex-col min-h-[580px]"
           >
-            <div className="flex-1 min-w-0 flex flex-col min-h-[480px]">
-              <LiveOffice3DScene
-                employees={employees}
-                requests={requests}
-                records={attendanceRecords}
-                currentEmployee={employees[0]}
-                branchName="Mohakhali Branch"
-                ipNodes={ipNodes}
-                focusedStationRequest={focusedStationRequest}
-              />
+            <div className="px-4 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between gap-2">
+              <span className="text-[12px] font-bold text-[#061A3A]">
+                Live 3D Office &amp; LAN PC Monitor (192.168.2.x)
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowHrIpPanel((v) => !v)}
+                className="px-2.5 py-1 rounded-md border border-[#CBD5E1] bg-white hover:border-[#061A3A] text-[11px] font-semibold text-[#061A3A] cursor-pointer"
+              >
+                {showHrIpPanel ? 'Hide HR IP Panel' : 'Show HR IP Panel'}
+              </button>
             </div>
-            <OfficeIpMonitorPanel
-              nodes={ipNodes}
-              onChangeNodes={onChangeIpNodes}
-              compactTitle="HR Live Presence"
-              onFocusStation={(stationId) =>
-                setFocusedStationRequest({ stationId, nonce: Date.now() })
-              }
-            />
+            <div className="flex-1 flex flex-col xl:flex-row min-h-[520px]">
+              <div className="flex-1 min-w-0 flex flex-col min-h-[520px]">
+                <LiveOffice3DScene
+                  employees={employees}
+                  requests={requests}
+                  records={attendanceRecords}
+                  currentEmployee={employees[0]}
+                  branchName="Mohakhali Branch"
+                  ipNodes={ipNodes}
+                  focusedStationRequest={focusedStationRequest}
+                />
+              </div>
+              {showHrIpPanel && (
+                <OfficeIpMonitorPanel
+                  nodes={ipNodes}
+                  onChangeNodes={onChangeIpNodes}
+                  compactTitle="HR Live Presence"
+                  onFocusStation={(stationId) =>
+                    setFocusedStationRequest({ stationId, nonce: Date.now() })
+                  }
+                />
+              )}
+            </div>
           </motion.section>
         )}
       </AnimatePresence>
