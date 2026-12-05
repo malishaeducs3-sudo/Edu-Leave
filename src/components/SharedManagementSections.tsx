@@ -63,6 +63,7 @@ interface EmployeePortfolioSectionProps {
   onDeleteRequest: (requestId: string) => void;
   onSavePortfolioNote: (employeeId: string, note: string) => void;
   isActiveTab?: boolean;
+  selfOnlyMode?: boolean;
 }
 
 export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> = ({
@@ -78,6 +79,7 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
   onDeleteRequest,
   onSavePortfolioNote,
   isActiveTab = true,
+  selfOnlyMode = false,
 }) => {
   const [portfolioSearch, setPortfolioSearch] = useState('');
   const [portfolioDeptFilter, setPortfolioDeptFilter] = useState<string>('all');
@@ -299,6 +301,30 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
       {isActiveTab && (
       <div className="space-y-5">
         {/* Search, Department Filter, Add New Employee & View Mode Toolbar */}
+        {selfOnlyMode ? (
+          <div className="bg-[#061A3A] rounded-2xl px-6 sm:px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="text-[11px] font-semibold tracking-[0.1em] text-[#C8A04B] uppercase mb-1">
+                PRIVATE EMPLOYEE DOSSIER · SELF ACCESS ONLY
+              </div>
+              <h1 className="font-display font-bold text-[24px] sm:text-[28px] leading-tight text-white">
+                My Leave Portfolio
+              </h1>
+              <p className="text-[13px] text-[#CBD5E1] mt-1">
+                Your personal employment profile, annual leave summary, and official leave ledger.
+              </p>
+            </div>
+            {employees[0] && (
+              <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-[12.5px] font-semibold text-white shrink-0">
+                <span className="w-7 h-7 rounded-full bg-[#C49635] text-[#061A3A] text-[10.5px] font-bold flex items-center justify-center">
+                  {employees[0].initials}
+                </span>
+                <span>{employees[0].name}</span>
+                <span className="text-[#E5B95B] tabular-nums">({employees[0].id})</span>
+              </div>
+            )}
+          </div>
+        ) : (
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[#FAF8F2] border border-[#EAE5D9] rounded-2xl p-3.5">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
             <div className="relative flex-1 min-w-[210px] max-w-xs">
@@ -387,6 +413,7 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
             </div>
           </div>
         </div>
+        )}
 
         {portfolioEmployeeList.length === 0 ? (
           <div className="rounded-xl bg-[#FAF8F2] border border-[#EAE5D9] p-8 text-center text-[13.5px] text-[#64748B]">
@@ -752,7 +779,7 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                             <th className="py-2.5 px-3.5 text-right">Days</th>
                             <th className="py-2.5 px-3.5">Reason & Notes</th>
                             <th className="py-2.5 px-3.5">Status</th>
-                            <th className="py-2.5 px-3.5 text-right">Action</th>
+                            {!selfOnlyMode && <th className="py-2.5 px-3.5 text-right">Action</th>}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F1EDE4] text-[12.5px]">
@@ -823,6 +850,7 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                                     {label}
                                   </span>
                                 </td>
+                                {!selfOnlyMode && (
                                 <td className="py-2.5 px-3.5 text-right">
                                   <motion.button
                                     type="button"
@@ -835,6 +863,7 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </motion.button>
                                 </td>
+                                )}
                               </tr>
                             );
                           })}
@@ -844,6 +873,18 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                   )}
                 </div>
 
+                {selfOnlyMode ? (
+                  portfolioNotes[portfolioEmp.id] ? (
+                    <div className="bg-[#FAF8F2] border border-[#EAE4D7] rounded-xl p-4 space-y-1">
+                      <div className="text-[12.5px] font-semibold text-[#0F1E36]">
+                        HR / Manager Remarks
+                      </div>
+                      <p className="text-[13px] text-[#334155]">
+                        {portfolioNotes[portfolioEmp.id]}
+                      </p>
+                    </div>
+                  ) : null
+                ) : (
                 <div className="bg-[#FAF8F2] border border-[#EAE4D7] rounded-xl p-4 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <label
@@ -927,6 +968,7 @@ export const EmployeePortfolioSection: React.FC<EmployeePortfolioSectionProps> =
                     </motion.button>
                   </div>
                 </div>
+                )}
               </div>
             </motion.div>
           </motion.div>

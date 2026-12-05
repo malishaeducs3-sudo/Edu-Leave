@@ -18,6 +18,7 @@ import {
   NavTab,
   PublicHoliday,
   RequestStatus,
+  WorkspaceConfig,
 } from '../types/leave';
 import { LEAVE_TYPE_META } from '../data/seedData';
 import {
@@ -53,6 +54,7 @@ interface TeamLeadViewProps {
   onRemoveHoliday: (date: string) => void;
   onToggleApproveHoliday: (date: string) => void;
   attendanceRecords: AttendanceRecord[];
+  workspaceConfig?: WorkspaceConfig;
 }
 
 type LeadSectionBox = 'requests' | 'calendar' | 'portfolio' | 'holidays';
@@ -78,6 +80,7 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
   onRemoveHoliday,
   onToggleApproveHoliday,
   attendanceRecords,
+  workspaceConfig,
 }) => {
   const [activeBox, setActiveBox] = useState<LeadSectionBox>('requests');
   const [requestsMode, setRequestsMode] = useState<RequestsViewMode>('pending');
@@ -156,13 +159,17 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
   const withHrCount = requests.filter((r) => r.status === 'with_hr').length;
   const approvedCount = requests.filter((r) => r.status === 'approved').length;
 
-  const sectionBoxes = [
+  const structure = workspaceConfig?.structure;
+  const showSummaryStrip = structure?.leadShowSummaryStrip ?? true;
+
+  const allSectionBoxes = [
     {
       id: 'requests' as const,
       title: 'Team requests',
       description: 'Pending review & approval queue',
       badge: `${pendingRequests.length} pending`,
       icon: ClipboardCheck,
+      visible: structure?.leadShowRequestsBox ?? true,
     },
     {
       id: 'calendar' as const,
@@ -170,6 +177,7 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
       description: '28-day leave schedule & reasons',
       badge: '28-day view',
       icon: CalendarDays,
+      visible: structure?.leadShowCalendarBox ?? true,
     },
     {
       id: 'portfolio' as const,
@@ -177,6 +185,7 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
       description: 'Leave balances, details & add staff',
       badge: `${employees.length} staff`,
       icon: Users,
+      visible: structure?.leadShowPortfolioBox ?? true,
     },
     {
       id: 'holidays' as const,
@@ -184,8 +193,17 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
       description: '2026–2027 observances & calendar',
       badge: `${holidays.length} holidays`,
       icon: Sparkles,
+      visible: structure?.leadShowHolidaysBox ?? true,
     },
   ];
+
+  const sectionBoxes = allSectionBoxes.filter((b) => b.visible);
+
+  useEffect(() => {
+    if (sectionBoxes.length > 0 && !sectionBoxes.some((b) => b.id === activeBox)) {
+      setActiveBox(sectionBoxes[0].id);
+    }
+  }, [sectionBoxes, activeBox]);
 
   return (
     <div className="space-y-6">
@@ -216,36 +234,51 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
       </section>
 
       {/* Summary Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
-          <div className="text-[13px] text-[#475569] font-medium">Awaiting your review</div>
-          <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
-            {pendingRequests.length}
+      {showSummaryStrip && (
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
+            <div className="text-[13px] text-[#475569] font-medium">Awaiting your review</div>
+            <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
+              {pendingRequests.length}
+            </div>
+            <div className="text-[12px] text-[#64748B] mt-2">Requires team lead decision</div>
           </div>
-          <div className="text-[12px] text-[#64748B] mt-2">Requires team lead decision</div>
-        </div>
-        <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
-          <div className="text-[13px] text-[#475569] font-medium">Forwarded to HR</div>
-          <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
-            {withHrCount}
+          <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
+            <div className="text-[13px] text-[#475569] font-medium">Forwarded to HR</div>
+            <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
+              {withHrCount}
+            </div>
+            <div className="text-[12px] text-[#64748B] mt-2">Pending HR final sign-off</div>
           </div>
-          <div className="text-[12px] text-[#64748B] mt-2">Pending HR final sign-off</div>
-        </div>
-        <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
-          <div className="text-[13px] text-[#475569] font-medium">Approved requests</div>
-          <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
-            {approvedCount}
+          <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
+            <div className="text-[13px] text-[#475569] font-medium">Approved requests</div>
+            <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
+              {approvedCount}
+            </div>
+            <div className="text-[12px] text-[#64748B] mt-2">Completed across team</div>
           </div>
-          <div className="text-[12px] text-[#64748B] mt-2">Completed across team</div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* 4 Interactive Heading Boxes */}
-      <section
-        aria-label="Team leader workspace sections"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
-      >
-        {sectionBoxes.map((box) => {
+      {/* Interactive Heading Boxes */}
+      {sectionBoxes.length === 0 ? (
+        <div className="bg-white border border-[#EAE5DA] rounded-2xl p-8 text-center text-[13.5px] text-[#64748B]">
+          All Team Leader workspace modules are currently hidden from Control Panel.
+        </div>
+      ) : (
+        <section
+          aria-label="Team leader workspace sections"
+          className={`grid grid-cols-1 sm:grid-cols-2 gap-3.5 ${
+            sectionBoxes.length >= 4
+              ? 'lg:grid-cols-4'
+              : sectionBoxes.length === 3
+              ? 'lg:grid-cols-3'
+              : sectionBoxes.length === 2
+              ? 'lg:grid-cols-2'
+              : 'lg:grid-cols-1'
+          }`}
+        >
+          {sectionBoxes.map((box) => {
           const Icon = box.icon;
           const isActive = activeBox === box.id;
 
@@ -311,9 +344,11 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
             </motion.button>
           );
         })}
-      </section>
+        </section>
+      )}
 
       {/* Active Section Content */}
+      {sectionBoxes.length > 0 && (
       <AnimatePresence mode="wait">
         {activeBox === 'requests' && (
           <motion.section
@@ -782,6 +817,7 @@ export const TeamLeadView: React.FC<TeamLeadViewProps> = ({
           </motion.section>
         )}
       </AnimatePresence>
+      )}
 
       {/* Keep Portfolio Details Modal functional when clicking employee names from Requests */}
       {activeBox !== 'portfolio' && (

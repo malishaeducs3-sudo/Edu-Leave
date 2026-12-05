@@ -18,6 +18,7 @@ import {
 import {
   CONTROL_PANEL_ADMIN_EMAIL,
   CONTROL_PANEL_ADMIN_PASSWORD,
+  DEFAULT_EMPLOYEE_PASSWORD,
   DEFAULT_WORKSPACE_CONFIG,
   HR_PIN,
   INITIAL_DEPARTMENTS,
@@ -39,10 +40,17 @@ import {
 import { EmployeePortfolioSection } from './components/SharedManagementSections';
 import { PublicHolidaysShowcase } from './components/PublicHolidaysShowcase';
 import { PinGate } from './components/PinGate';
+import { EmployeeLoginGate } from './components/EmployeeLoginGate';
 import { ControlPanelLoginGate } from './components/ControlPanelLoginGate';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { TeamLeadView } from './components/TeamLeadView';
 import { HrView } from './components/HrView';
 import { ControlPanelView } from './components/ControlPanelView';
+import {
+  loadOfficeIpNodes,
+  OfficeIpNode,
+  saveOfficeIpNodes,
+} from './data/officeIpNodes';
 
 const STORAGE_KEY = 'leave_crm_state_v4';
 const SESSION_KEY = 'edu_leave_device_session_v2';
@@ -68,7 +76,9 @@ interface PersistedState {
 
 interface DeviceSession {
   role?: UserRole;
-  homeRole?: 'team_lead' | 'hr' | 'control_panel';
+  homeRole?: 'team_lead' | 'hr' | 'control_panel' | 'employee';
+  employeeUnlocked?: boolean;
+  loggedInEmployeeId?: string;
   teamLeadUnlocked?: boolean;
   hrUnlocked?: boolean;
   controlUnlocked?: boolean;
@@ -127,6 +137,8 @@ function loadPersistedState(): PersistedState {
               needsBranchSync && syncedBranch
                 ? syncedBranch
                 : emp.branch || syncedBranch || 'Mohakhali Branch',
+            loginEmail: emp.loginEmail || `${emp.id.toLowerCase()}@malishaedu.com`,
+            loginPassword: emp.loginPassword || DEFAULT_EMPLOYEE_PASSWORD,
           };
         });
         if (needsBranchSync) {
@@ -245,6 +257,8 @@ function loadDeviceSession(): DeviceSession {
 
 function loadInitialEntryState(): {
   role: UserRole;
+  employeeUnlocked: boolean;
+  loggedInEmployeeId?: string;
   teamLeadUnlocked: boolean;
   hrUnlocked: boolean;
   controlUnlocked: boolean;
@@ -259,6 +273,8 @@ function loadInitialEntryState(): {
     paramPortal = '';
   }
 
+  const savedEmp = Boolean(saved.employeeUnlocked && saved.loggedInEmployeeId);
+  const savedEmpId = saved.loggedInEmployeeId;
   const savedLead = Boolean(saved.teamLeadUnlocked);
   const savedHr = Boolean(saved.hrUnlocked);
   const savedControl = Boolean(saved.controlUnlocked);
@@ -266,6 +282,8 @@ function loadInitialEntryState(): {
   if (paramPortal === 'control' || paramPortal === 'admin') {
     return {
       role: 'control_panel',
+      employeeUnlocked: savedEmp,
+      loggedInEmployeeId: savedEmpId,
       teamLeadUnlocked: savedLead,
       hrUnlocked: savedHr,
       controlUnlocked: savedControl,
@@ -274,6 +292,8 @@ function loadInitialEntryState(): {
   if (paramPortal === 'hr') {
     return {
       role: 'hr',
+      employeeUnlocked: savedEmp,
+      loggedInEmployeeId: savedEmpId,
       teamLeadUnlocked: savedLead,
       hrUnlocked: savedHr,
       controlUnlocked: savedControl,
@@ -282,6 +302,8 @@ function loadInitialEntryState(): {
   if (paramPortal === 'lead' || paramPortal === 'team_lead') {
     return {
       role: 'team_lead',
+      employeeUnlocked: savedEmp,
+      loggedInEmployeeId: savedEmpId,
       teamLeadUnlocked: savedLead,
       hrUnlocked: savedHr,
       controlUnlocked: savedControl,
@@ -290,6 +312,8 @@ function loadInitialEntryState(): {
   if (paramPortal === 'employee') {
     return {
       role: 'employee',
+      employeeUnlocked: savedEmp,
+      loggedInEmployeeId: savedEmpId,
       teamLeadUnlocked: savedLead,
       hrUnlocked: savedHr,
       controlUnlocked: savedControl,
@@ -301,6 +325,8 @@ function loadInitialEntryState(): {
   if (preferredRole === 'control_panel' && savedControl) {
     return {
       role: 'control_panel',
+      employeeUnlocked: savedEmp,
+      loggedInEmployeeId: savedEmpId,
       teamLeadUnlocked: savedLead,
       hrUnlocked: savedHr,
       controlUnlocked: true,
@@ -309,6 +335,8 @@ function loadInitialEntryState(): {
   if (preferredRole === 'hr' && savedHr) {
     return {
       role: 'hr',
+      employeeUnlocked: savedEmp,
+      loggedInEmployeeId: savedEmpId,
       teamLeadUnlocked: savedLead,
       hrUnlocked: true,
       controlUnlocked: savedControl,
@@ -317,6 +345,8 @@ function loadInitialEntryState(): {
   if (preferredRole === 'team_lead' && savedLead) {
     return {
       role: 'team_lead',
+      employeeUnlocked: savedEmp,
+      loggedInEmployeeId: savedEmpId,
       teamLeadUnlocked: true,
       hrUnlocked: savedHr,
       controlUnlocked: savedControl,
@@ -325,6 +355,8 @@ function loadInitialEntryState(): {
 
   return {
     role: 'employee',
+    employeeUnlocked: savedEmp,
+    loggedInEmployeeId: savedEmpId,
     teamLeadUnlocked: savedLead,
     hrUnlocked: savedHr,
     controlUnlocked: savedControl,
@@ -362,7 +394,13 @@ export default function App() {
   const [workspaceConfig, setWorkspaceConfig] = useState<WorkspaceConfig>(
     initial.workspaceConfig || DEFAULT_WORKSPACE_CONFIG
   );
-  const [activeEmployeeId, setActiveEmployeeId] = useState<string>(initial.activeEmployeeId);
+  const [activeEmployeeId, setActiveEmployeeId] = useState<string>(
+    initialEntry.employeeUnlocked &&
+      initialEntry.loggedInEmployeeId &&
+      initial.employees.some((e) => e.id === initialEntry.loggedInEmployeeId)
+      ? initialEntry.loggedInEmployeeId
+      : initial.activeEmployeeId
+  );
   const [teamLeadPin, setTeamLeadPin] = useState<string>(initial.teamLeadPin || TEAM_LEAD_PIN);
   const [hrPin, setHrPin] = useState<string>(initial.hrPin || HR_PIN);
   const [adminEmail, setAdminEmail] = useState<string>(
@@ -376,9 +414,16 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('primary');
   const [employeeSection, setEmployeeSection] = useState<EmployeeSection>('dashboard');
   const [empPortfolioModalId, setEmpPortfolioModalId] = useState<string | null>(null);
+  const [employeeUnlocked, setEmployeeUnlocked] = useState(initialEntry.employeeUnlocked);
+  const [empPasswordModalOpen, setEmpPasswordModalOpen] = useState(false);
   const [teamLeadUnlocked, setTeamLeadUnlocked] = useState(initialEntry.teamLeadUnlocked);
   const [hrUnlocked, setHrUnlocked] = useState(initialEntry.hrUnlocked);
   const [controlUnlocked, setControlUnlocked] = useState(initialEntry.controlUnlocked);
+  const [officeIpNodes, setOfficeIpNodes] = useState<OfficeIpNode[]>(() => loadOfficeIpNodes());
+
+  useEffect(() => {
+    saveOfficeIpNodes(officeIpNodes);
+  }, [officeIpNodes]);
 
   useEffect(() => {
     try {
@@ -447,6 +492,8 @@ export default function App() {
     persistDeviceSession({
       ...currentSession,
       role: nextRole,
+      employeeUnlocked,
+      loggedInEmployeeId: employeeUnlocked ? activeEmployeeId : undefined,
       teamLeadUnlocked,
       hrUnlocked,
       controlUnlocked,
@@ -507,7 +554,13 @@ export default function App() {
   };
 
   const handleWithdrawRequest = (requestId: string) => {
-    setRequests((prev) => prev.filter((r) => r.id !== requestId));
+    setRequests((prev) =>
+      prev.filter((r) => {
+        if (r.id !== requestId) return true;
+        if (role === 'employee' && r.employeeId !== activeEmployee.id) return true;
+        return false;
+      })
+    );
   };
 
   const handleDeleteRequest = (requestId: string) => {
@@ -610,6 +663,8 @@ export default function App() {
       ...emp,
       initials: makeInitials(emp.name),
       teamLeadName: emp.teamLeadName || 'Team Leader',
+      loginEmail: emp.loginEmail || `${emp.id.toLowerCase()}@malishaedu.com`,
+      loginPassword: emp.loginPassword || DEFAULT_EMPLOYEE_PASSWORD,
     };
     setEmployees((prev) => {
       const exists = prev.some((e) => e.id === created.id);
@@ -751,13 +806,210 @@ export default function App() {
       (r.status === 'pending_lead' || r.status === 'with_hr')
   ).length;
 
+  const selfRequests = requests.filter((r) => r.employeeId === activeEmployee.id);
+  const selfAttendance = attendanceRecords.filter((r) => r.employeeId === activeEmployee.id);
+
+  const handleEmployeeLogin = (
+    identifier: string,
+    password: string,
+    rememberDevice: boolean
+  ): boolean => {
+    const query = identifier.trim().toLowerCase();
+    const matched = employees.find((emp) => {
+      const empId = emp.id.trim().toLowerCase();
+      const loginEmail = (
+        emp.loginEmail || `${emp.id.toLowerCase()}@malishaedu.com`
+      )
+        .trim()
+        .toLowerCase();
+      const officialEmail = (emp.profile?.officialEmail || '').trim().toLowerCase();
+      const personalEmail = (emp.profile?.personalEmail || '').trim().toLowerCase();
+      const expectedPassword = emp.loginPassword || DEFAULT_EMPLOYEE_PASSWORD;
+      const matchesIdentity =
+        query === empId ||
+        query === loginEmail ||
+        (officialEmail !== '' && query === officialEmail) ||
+        (personalEmail !== '' && query === personalEmail);
+      return matchesIdentity && password === expectedPassword;
+    });
+
+    if (!matched) return false;
+
+    setActiveEmployeeId(matched.id);
+    setEmployeeUnlocked(true);
+    setRole('employee');
+    setEmpPortfolioModalId(null);
+    setEmployeeSection(
+      workspaceConfig.structure.showDashboardSection ? 'dashboard' : 'leave'
+    );
+
+    const current = loadDeviceSession();
+    persistDeviceSession({
+      ...current,
+      role: 'employee',
+      homeRole: rememberDevice ? 'employee' : current.homeRole,
+      employeeUnlocked: rememberDevice,
+      loggedInEmployeeId: rememberDevice ? matched.id : undefined,
+      teamLeadUnlocked,
+      hrUnlocked,
+      controlUnlocked,
+    });
+
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('portal');
+      url.searchParams.delete('role');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore history API errors
+    }
+    return true;
+  };
+
+  const handleCreateEmployeeAccount = ({
+    employeeId,
+    displayName,
+    email,
+    password,
+    rememberDevice,
+  }: {
+    employeeId: string;
+    displayName: string;
+    email: string;
+    password: string;
+    rememberDevice: boolean;
+  }): { ok: boolean; error?: string } => {
+    const cleanEmail = email.trim().toLowerCase();
+    const targetEmp = employees.find((e) => e.id === employeeId);
+    if (!targetEmp) {
+      return { ok: false, error: 'Selected employee record could not be found.' };
+    }
+    if (targetEmp.accountActivated) {
+      return {
+        ok: false,
+        error: `An account for ${targetEmp.name} (${targetEmp.id}) is already registered. Please sign in or ask Admin to reset it.`,
+      };
+    }
+
+    const emailTakenByOther = employees.some((e) => {
+      if (e.id === targetEmp.id) return false;
+      const existingLogin = (e.loginEmail || `${e.id.toLowerCase()}@malishaedu.com`)
+        .trim()
+        .toLowerCase();
+      const existingOfficial = (e.profile?.officialEmail || '').trim().toLowerCase();
+      const existingPersonal = (e.profile?.personalEmail || '').trim().toLowerCase();
+      return (
+        existingLogin === cleanEmail ||
+        (existingOfficial !== '' && existingOfficial === cleanEmail) ||
+        (existingPersonal !== '' && existingPersonal === cleanEmail)
+      );
+    });
+    if (emailTakenByOther) {
+      return {
+        ok: false,
+        error: 'This Gmail / email address is already linked to another employee.',
+      };
+    }
+
+    const formattedDisplayName =
+      displayName
+        .trim()
+        .replace(/\s+/g, ' ')
+        .split(' ')
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ') || targetEmp.name;
+
+    setEmployees((prev) =>
+      prev.map((e) =>
+        e.id === targetEmp.id
+          ? {
+              ...e,
+              loginEmail: cleanEmail,
+              loginPassword: password,
+              accountActivated: true,
+              registeredDisplayName: formattedDisplayName,
+              profile: e.profile
+                ? { ...e.profile, personalEmail: e.profile.personalEmail || cleanEmail }
+                : undefined,
+            }
+          : e
+      )
+    );
+
+    setActiveEmployeeId(targetEmp.id);
+    setEmployeeUnlocked(true);
+    setRole('employee');
+    setEmpPortfolioModalId(null);
+    setEmployeeSection(
+      workspaceConfig.structure.showDashboardSection ? 'dashboard' : 'leave'
+    );
+
+    const current = loadDeviceSession();
+    persistDeviceSession({
+      ...current,
+      role: 'employee',
+      homeRole: rememberDevice ? 'employee' : current.homeRole,
+      employeeUnlocked: rememberDevice,
+      loggedInEmployeeId: rememberDevice ? targetEmp.id : undefined,
+      teamLeadUnlocked,
+      hrUnlocked,
+      controlUnlocked,
+    });
+
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('portal');
+      url.searchParams.delete('role');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore history API errors
+    }
+
+    return { ok: true };
+  };
+
+  const handleEmployeeSignOut = () => {
+    setEmployeeUnlocked(false);
+    setEmpPortfolioModalId(null);
+    setEmpPasswordModalOpen(false);
+    const current = loadDeviceSession();
+    persistDeviceSession({
+      ...current,
+      role: 'employee',
+      homeRole: current.homeRole === 'employee' ? undefined : current.homeRole,
+      employeeUnlocked: false,
+      loggedInEmployeeId: undefined,
+    });
+  };
+
   const renderEmployeeSectionContent = () => {
+    const s = workspaceConfig.structure;
+    if (
+      !s.showDashboardSection &&
+      !s.showPortfolioSection &&
+      !s.showLeaveSection &&
+      !s.showAttendanceSection &&
+      !s.showHolidaySection
+    ) {
+      return (
+        <div className="py-12 px-6 text-center space-y-2">
+          <div className="font-display font-bold text-[19px] text-[#071A3C]">
+            Employee Workspace Hidden
+          </div>
+          <p className="text-[13px] text-[#64748B]">
+            All Employee sections are currently hidden from Control Panel &rarr; Interface Visibility.
+          </p>
+        </div>
+      );
+    }
+
     if (employeeSection === 'dashboard') {
       return (
         <EmployeeDashboardSection
           employee={activeEmployee}
           employees={employees}
-          requests={requests}
+          requests={selfRequests}
           holidays={approvedHolidays}
           notices={notices}
           readNoticeIds={readNoticeIds}
@@ -766,6 +1018,8 @@ export default function App() {
           workspaceConfig={workspaceConfig}
           onSelectEmployee={setActiveEmployeeId}
           onNavigateSection={setEmployeeSection}
+          ipNodes={officeIpNodes}
+          onChangeIpNodes={setOfficeIpNodes}
         />
       );
     }
@@ -774,12 +1028,15 @@ export default function App() {
       return (
         <EmployeePortfolioSection
           isActiveTab={true}
-          employees={employees}
+          selfOnlyMode={true}
+          employees={[activeEmployee]}
           departments={departments}
-          requests={requests}
+          requests={selfRequests}
           portfolioNotes={portfolioNotes}
-          portfolioModalEmpId={empPortfolioModalId}
-          onOpenPortfolioModal={setEmpPortfolioModalId}
+          portfolioModalEmpId={
+            empPortfolioModalId === activeEmployee.id ? activeEmployee.id : null
+          }
+          onOpenPortfolioModal={() => setEmpPortfolioModalId(activeEmployee.id)}
           onClosePortfolioModal={() => setEmpPortfolioModalId(null)}
           onAddEmployee={handleAddEmployee}
           onDeleteEmployee={handleDeleteEmployee}
@@ -792,11 +1049,12 @@ export default function App() {
     if (employeeSection === 'attendance') {
       return (
         <EmployeeAttendanceSection
+          selfOnlyMode={true}
           employee={activeEmployee}
-          employees={employees}
-          requests={requests}
+          employees={[activeEmployee]}
+          requests={selfRequests}
           holidays={approvedHolidays}
-          records={attendanceRecords}
+          records={selfAttendance}
           officeSettings={officeSettings}
           onSelectEmployee={setActiveEmployeeId}
         />
@@ -809,13 +1067,15 @@ export default function App() {
 
     return (
       <EmployeeOverview
+        selfOnlyMode={true}
         employee={activeEmployee}
         employees={employees}
-        requests={requests}
+        requests={selfRequests}
         holidays={approvedHolidays}
         onSelectEmployee={setActiveEmployeeId}
         onSubmitLeave={handleSubmitLeave}
         onWithdrawRequest={handleWithdrawRequest}
+        workspaceConfig={workspaceConfig}
       />
     );
   };
@@ -829,6 +1089,16 @@ export default function App() {
         : 'rounded-xl';
 
     if (role === 'employee') {
+      if (!employeeUnlocked) {
+        return (
+          <EmployeeLoginGate
+            employees={employees}
+            onLogin={handleEmployeeLogin}
+            onCreateAccount={handleCreateEmployeeAccount}
+          />
+        );
+      }
+
       return (
         <div
           className={`flex flex-col gap-4 lg:gap-0 items-start ${
@@ -842,6 +1112,9 @@ export default function App() {
             onSelectSection={setEmployeeSection}
             pendingLeaveCount={activeEmployeePendingCount}
             workspaceConfig={workspaceConfig}
+            loggedInEmployee={activeEmployee}
+            onEmployeeSignOut={handleEmployeeSignOut}
+            onOpenChangePassword={() => setEmpPasswordModalOpen(true)}
           />
           <div
             className={`flex-1 min-w-0 w-full bg-white border border-[#CFD5DF] ${cardCornerClass} p-5 sm:p-6 shadow-[0_8px_22px_-10px_rgba(15,23,42,0.12)] overflow-hidden`}
@@ -1041,6 +1314,7 @@ export default function App() {
           onRemoveHoliday={handleRemoveHoliday}
           onToggleApproveHoliday={handleToggleApproveHoliday}
           attendanceRecords={attendanceRecords}
+          workspaceConfig={workspaceConfig}
         />
       );
     }
@@ -1093,11 +1367,14 @@ export default function App() {
         onSaveNotice={handleSaveNotice}
         onDeleteNotice={handleDeleteNotice}
         officeSettings={officeSettings}
+        workspaceConfig={workspaceConfig}
+        ipNodes={officeIpNodes}
+        onChangeIpNodes={setOfficeIpNodes}
       />
     );
   };
 
-  const viewKey = `${role}-${teamLeadUnlocked}-${hrUnlocked}-${controlUnlocked}`;
+  const viewKey = `${role}-${employeeUnlocked}-${activeEmployeeId}-${teamLeadUnlocked}-${hrUnlocked}-${controlUnlocked}`;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1111,7 +1388,7 @@ export default function App() {
           onTabChange={handleTabChange}
           workspaceConfig={workspaceConfig}
           onLogoClick={() => {
-            if (role === 'employee') {
+            if (role === 'employee' && employeeUnlocked) {
               setEmployeeSection(
                 workspaceConfig.structure.showDashboardSection ? 'dashboard' : 'leave'
               );
@@ -1139,6 +1416,19 @@ export default function App() {
             </motion.div>
           </AnimatePresence>
         </main>
+
+        <ChangePasswordModal
+          isOpen={empPasswordModalOpen}
+          roleLabel={`${activeEmployee.name} (${activeEmployee.id})`}
+          currentPassword={activeEmployee.loginPassword || DEFAULT_EMPLOYEE_PASSWORD}
+          onClose={() => setEmpPasswordModalOpen(false)}
+          onSave={(nextPassword) =>
+            handleUpdateEmployee({
+              ...activeEmployee,
+              loginPassword: nextPassword,
+            })
+          }
+        />
       </div>
     </MotionConfig>
   );

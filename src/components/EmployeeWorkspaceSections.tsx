@@ -8,15 +8,21 @@ import {
   ChevronRight,
   Edit3,
   FileText,
+  Monitor,
+  PanelRightClose,
+  PanelRightOpen,
   Plus,
   Radio,
   Search,
   Send,
   Trash2,
+  Wifi,
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import officeWallBackdrop from '../assets/images/office_wall_backdrop_1796204801244.jpg';
+import { LiveOffice3DScene } from './LiveOffice3DScene';
+import { OfficeIpMonitorPanel } from './OfficeIpMonitorPanel';
+import { OfficeIpNode } from '../data/officeIpNodes';
 import {
   AttendanceRecord,
   Employee,
@@ -65,28 +71,37 @@ interface EmployeeDashboardSectionProps {
   workspaceConfig?: WorkspaceConfig;
   onSelectEmployee: (employeeId: string) => void;
   onNavigateSection: (section: EmployeeSection) => void;
+  ipNodes?: OfficeIpNode[];
+  onChangeIpNodes?: React.Dispatch<React.SetStateAction<OfficeIpNode[]>>;
 }
 
 export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> = ({
   employee,
-  holidays,
+  employees,
+  requests,
+  records,
   notices,
   officeSettings,
   workspaceConfig,
+  ipNodes,
+  onChangeIpNodes,
 }) => {
-  const [now, setNow] = useState<Date>(() => new Date());
   const [selectedNotice, setSelectedNotice] = useState<NoticeItem | null>(null);
+  const [showIpPanel, setShowIpPanel] = useState(true);
+  const [focusedStationRequest, setFocusedStationRequest] = useState<{
+    stationId: string;
+    nonce: number;
+  } | null>(null);
   const officeLabels = useMemo(() => getOfficeHoursLabels(officeSettings), [officeSettings]);
   const showNoticeTicker = workspaceConfig?.structure.showNoticeTicker ?? true;
-  const showWallBackdrop = workspaceConfig?.structure.showWallBackdrop ?? true;
-  const wallTextBrand = (workspaceConfig?.style.brandName?.trim() || 'EDU-LEAVE').toUpperCase();
+  const showTimingStrip = workspaceConfig?.structure.showDashboardTimingStrip ?? true;
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(new Date());
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const onlineOfficerCount = useMemo(
+    () =>
+      (ipNodes || []).filter((n) => n.kind !== 'router' && n.status === 'online').length,
+    [ipNodes]
+  );
+  const totalIpCount = ipNodes?.length || 0;
 
   const sortedNotices = useMemo(
     () =>
@@ -96,52 +111,6 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
         .sort((a, b) => b.date.localeCompare(a.date)),
     [notices]
   );
-
-  // Live Clock formatting & analog hand angles
-  const rawHours = now.getHours();
-  const minutesNum = now.getMinutes();
-  const secondsNum = now.getSeconds();
-  const period = rawHours >= 12 ? 'PM' : 'AM';
-  const hours12 = String(rawHours % 12 === 0 ? 12 : rawHours % 12).padStart(2, '0');
-  const minutesStr = String(minutesNum).padStart(2, '0');
-  const secondsStr = String(secondsNum).padStart(2, '0');
-
-  const hourAngle = (rawHours % 12) * 30 + minutesNum * 0.5;
-  const minuteAngle = minutesNum * 6 + secondsNum * 0.1;
-  const secondAngle = secondsNum * 6;
-
-  const weekdayStr = now.toLocaleDateString('en-US', { weekday: 'long' });
-  const monthYearUpper = now
-    .toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-    .toUpperCase();
-  const fullDateStr = now.toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
-  const dayNumber = now.getDate();
-
-  const holidayDateMap = useMemo(
-    () => new Map(holidays.map((h) => [h.date, h.name])),
-    [holidays]
-  );
-
-  const currentMonthGrid = useMemo(() => {
-    const y = now.getFullYear();
-    const m = now.getMonth();
-    const firstWeekday = new Date(y, m, 1).getDay();
-    const daysInMonth = new Date(y, m + 1, 0).getDate();
-    const cells: Array<{ day: number | null; iso: string; isSunday: boolean }> = [];
-    for (let i = 0; i < firstWeekday; i += 1) {
-      cells.push({ day: null, iso: `empty-${i}`, isSunday: i === 0 });
-    }
-    for (let d = 1; d <= daysInMonth; d += 1) {
-      const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const weekday = new Date(y, m, d).getDay();
-      cells.push({ day: d, iso, isSunday: weekday === 0 });
-    }
-    return cells;
-  }, [now.getFullYear(), now.getMonth()]);
 
   const timeZoneLabel = useMemo(() => {
     try {
@@ -217,285 +186,99 @@ export const EmployeeDashboardSection: React.FC<EmployeeDashboardSectionProps> =
       </section>
       )}
 
-      {/* Architectural Office Wall Scene with Hanging Live Wall Clock & Wall Calendar */}
+      {/* Live Interactive 3D Office Digital Twin + HR IP Monitor Side Panel */}
       <section
-        aria-label="Live Wall Clock and Calendar"
-        className={`relative rounded-2xl border border-[#CFD5DF] overflow-hidden shadow-[0_14px_30px_-14px_rgba(15,23,42,0.22)] flex flex-col justify-between ${
-          showWallBackdrop
-            ? 'bg-gradient-to-br from-[#F3EFE6] via-[#E8E2D5] to-[#DCD3C2] min-h-[500px] sm:min-h-[540px]'
-            : 'bg-white min-h-[420px] sm:min-h-[450px]'
-        }`}
+        aria-label="Live 3D Office Digital Twin"
+        className="relative rounded-2xl border border-[#CBD5E1] bg-white overflow-hidden shadow-[0_14px_30px_-14px_rgba(15,23,42,0.14)] flex flex-col justify-between min-h-[540px] sm:min-h-[600px]"
       >
-        {/* Photorealistic Office Wall Background Image */}
-        {showWallBackdrop && (
-          <>
-            <img
-              src={officeWallBackdrop}
-              alt="Corporate office architectural wall backdrop"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-b from-black/[0.04] via-transparent to-black/[0.16] pointer-events-none"
-            />
-          </>
+        {ipNodes && onChangeIpNodes && (
+          <div className="px-4 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 flex-wrap text-[11.5px]">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#061A3A]">
+                <Wifi className="w-3.5 h-3.5 text-[#0E7C5B]" />
+                LAN PC &amp; IP Presence (192.168.2.x)
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] font-semibold tabular-nums">
+                <Monitor className="w-3 h-3" />
+                {onlineOfficerCount} Officer PCs Online
+              </span>
+              <span className="text-[11px] text-[#64748B] tabular-nums">
+                {totalIpCount} Subnet IPs Mapped
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowIpPanel((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#CBD5E1] bg-white hover:border-[#061A3A] text-[11px] font-semibold text-[#061A3A] cursor-pointer transition-colors"
+            >
+              {showIpPanel ? (
+                <>
+                  <PanelRightClose className="w-3.5 h-3.5" />
+                  Hide HR IP Panel
+                </>
+              ) : (
+                <>
+                  <PanelRightOpen className="w-3.5 h-3.5" />
+                  Show HR IP Panel
+                </>
+              )}
+            </button>
+          </div>
         )}
 
-        {/* Top Wall Label Centered Over Smooth Plaster Alcove */}
-        <div
-          className={`relative z-10 pt-4 px-5 flex justify-center ${
-            showWallBackdrop ? 'lg:pl-[41%] lg:pr-[7%]' : ''
-          }`}
-        >
-          <div className="bg-white/80 backdrop-blur-sm border border-[#D8D0C0] rounded-md px-3 py-1 text-[10px] font-semibold tracking-[0.16em] text-[#7D5512] uppercase shadow-xs">
-            Live Workspace Wall · {employee.branch || 'Mohakhali Branch'}
+        <div className="flex-1 flex flex-col xl:flex-row min-h-[490px] sm:min-h-[550px]">
+          <div className="flex-1 min-w-0 flex flex-col">
+            <LiveOffice3DScene
+              employees={employees}
+              requests={requests}
+              records={records}
+              currentEmployee={employee}
+              branchName={employee.branch || 'Mohakhali Branch'}
+              ipNodes={ipNodes}
+              focusedStationRequest={focusedStationRequest}
+            />
           </div>
+
+          {showIpPanel && ipNodes && onChangeIpNodes && (
+            <OfficeIpMonitorPanel
+              nodes={ipNodes}
+              onChangeNodes={onChangeIpNodes}
+              onFocusStation={(stationId) =>
+                setFocusedStationRequest({ stationId, nonce: Date.now() })
+              }
+            />
+          )}
         </div>
 
-        {/* Hanging Wall Clock + Hanging Wall Calendar Mounted Side-by-Side Inside Plaster Alcove */}
-        <div
-          className={`relative z-10 flex-1 flex flex-col sm:flex-row items-center justify-center gap-7 sm:gap-10 lg:gap-12 px-5 pt-4 pb-20 sm:pb-24 ${
-            showWallBackdrop ? 'lg:pl-[41%] lg:pr-[7%]' : ''
-          }`}
-        >
-          {/* 1. Hanging Office Wall Clock (Realistic Wall-Mounted Scale) */}
-          <div className="flex flex-col items-center">
-            {/* Brass Wall Mounting Stud */}
-            <div className="w-2 h-2 rounded-full bg-gradient-to-b from-[#E5B95B] to-[#9A6B16] shadow-[0_2px_4px_rgba(0,0,0,0.45)] mb-0.5" />
-            <div className="relative w-[144px] h-[144px] sm:w-[164px] sm:h-[164px] rounded-full bg-white border-[6px] border-[#071A3C] shadow-[6px_14px_24px_-4px_rgba(24,18,10,0.38),2px_5px_10px_rgba(24,18,10,0.2),inset_0_4px_10px_rgba(15,23,42,0.14)] flex items-center justify-center select-none">
-              {/* Inner Metallic Gold Bezel Line */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-[2.5px] rounded-full border border-[#C49635]/50 pointer-events-none"
-              />
-
-              {/* Precision SVG Clock Face + Rotating Live Hands */}
-              <svg
-                viewBox="0 0 240 240"
-                className="w-full h-full"
-                role="img"
-                aria-label={`Live analog wall clock showing ${hours12}:${minutesStr}:${secondsStr} ${period}`}
-              >
-                {/* 60 Minute & Hour Tick Marks */}
-                {Array.from({ length: 60 }, (_, idx) => {
-                  const angle = (idx * 6 * Math.PI) / 180;
-                  const isHourMark = idx % 5 === 0;
-                  const rOuter = 109;
-                  const rInner = isHourMark ? 96 : 102;
-                  const x1 = 120 + rInner * Math.sin(angle);
-                  const y1 = 120 - rInner * Math.cos(angle);
-                  const x2 = 120 + rOuter * Math.sin(angle);
-                  const y2 = 120 - rOuter * Math.cos(angle);
-                  return (
-                    <line
-                      key={idx}
-                      x1={x1}
-                      y1={y1}
-                      x2={x2}
-                      y2={y2}
-                      stroke={isHourMark ? '#061A3A' : '#94A3B8'}
-                      strokeWidth={isHourMark ? 2.8 : 1.15}
-                      strokeLinecap="round"
-                    />
-                  );
-                })}
-
-                {/* 12 Hour Numerals */}
-                {Array.from({ length: 12 }, (_, idx) => {
-                  const num = idx === 0 ? 12 : idx;
-                  const angle = (idx * 30 * Math.PI) / 180;
-                  const radius = 81;
-                  const x = 120 + radius * Math.sin(angle);
-                  const y = 120 - radius * Math.cos(angle);
-                  return (
-                    <text
-                      key={num}
-                      x={x}
-                      y={y + 5}
-                      textAnchor="middle"
-                      fill="#061A3A"
-                      fontSize="15"
-                      fontWeight="700"
-                      fontFamily="var(--font-serif)"
-                    >
-                      {num}
-                    </text>
-                  );
-                })}
-
-                {/* Dial Branding */}
-                <text
-                  x="120"
-                  y="76"
-                  textAnchor="middle"
-                  fill="#9A6B16"
-                  fontSize="8.5"
-                  fontWeight="700"
-                  letterSpacing="2"
-                >
-                  {wallTextBrand}
-                </text>
-
-                {/* Hour Hand */}
-                <g transform={`rotate(${hourAngle} 120 120)`}>
-                  <line
-                    x1="120"
-                    y1="130"
-                    x2="120"
-                    y2="68"
-                    stroke="#061A3A"
-                    strokeWidth="5.6"
-                    strokeLinecap="round"
-                  />
-                </g>
-
-                {/* Minute Hand */}
-                <g transform={`rotate(${minuteAngle} 120 120)`}>
-                  <line
-                    x1="120"
-                    y1="133"
-                    x2="120"
-                    y2="43"
-                    stroke="#0F2A56"
-                    strokeWidth="3.8"
-                    strokeLinecap="round"
-                  />
-                </g>
-
-                {/* Sweep Second Hand */}
-                <g transform={`rotate(${secondAngle} 120 120)`}>
-                  <line
-                    x1="120"
-                    y1="139"
-                    x2="120"
-                    y2="34"
-                    stroke="#B91C1C"
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                  />
-                </g>
-
-                {/* Center Brass Cap */}
-                <circle cx="120" cy="120" r="6" fill="#C49635" stroke="#061A3A" strokeWidth="2.2" />
-              </svg>
-
-              {/* Compact Digital Readout Clear of the 6 Numeral */}
-              <div className="absolute bottom-[25.5%] left-1/2 -translate-x-1/2 debossed-clock-well rounded px-1.5 py-[1.5px] pointer-events-none">
-                <span className="debossed-clock-numeral font-mono font-bold text-[8.5px] sm:text-[9.5px] tracking-tight tabular-nums whitespace-nowrap block leading-tight">
-                  {hours12}:{minutesStr}:{secondsStr} {period}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* 2. Hanging Wall Calendar with Live Date & Compact Month Grid */}
-          <div className="flex flex-col items-center">
-            {/* Hanging Brass Pin + Cord */}
-            <div className="relative flex flex-col items-center -mb-0.5 z-10">
-              <div className="w-2 h-2 rounded-full bg-gradient-to-b from-[#E5B95B] to-[#8B5E10] shadow-[0_2px_4px_rgba(0,0,0,0.45)]" />
-              <svg width="56" height="14" viewBox="0 0 56 14" className="-mt-0.5">
-                <line x1="28" y1="1.5" x2="6" y2="13.5" stroke="#5C4D3B" strokeWidth="1.4" />
-                <line x1="28" y1="1.5" x2="50" y2="13.5" stroke="#5C4D3B" strokeWidth="1.4" />
-              </svg>
-            </div>
-
-            <div className="w-[156px] sm:w-[172px] rounded-lg bg-white border border-[#CBD5E1] shadow-[6px_14px_24px_-4px_rgba(24,18,10,0.36),2px_5px_10px_rgba(24,18,10,0.18)] overflow-hidden">
-              {/* Red Calendar Header Binding with Brass Eyelets */}
-              <div className="relative bg-gradient-to-b from-[#B91C1C] to-[#881313] text-white px-2.5 py-1.5 text-center">
-                <div className="flex items-center justify-between px-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F8FAFC] ring-1 ring-[#450A0A]/60" />
-                  <span className="text-[9.5px] font-bold tracking-[0.16em] uppercase">
-                    {monthYearUpper}
-                  </span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F8FAFC] ring-1 ring-[#450A0A]/60" />
+        {/* Clean Office Timing Strip Resting at Bottom */}
+        {showTimingStrip && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative z-30 bg-white border-t border-[#E6EAF0] px-5 sm:px-8 py-3 cursor-default"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center tabular-nums">
+              <div>
+                <div className="text-[11px] font-medium text-[#64748B]">Official Office Hours</div>
+                <div className="text-[13.5px] font-semibold text-[#061A3A] mt-0.5">
+                  {officeLabels.rangeLabel}
                 </div>
               </div>
-
-              {/* Today's Date Sheet */}
-              <div className="px-2.5 pt-2 pb-1.5 text-center border-b border-[#EFECE4]">
-                <div className="text-[8.5px] font-bold tracking-[0.2em] text-[#9A6B16] uppercase">
-                  {weekdayStr}
-                </div>
-                <div className="mt-1 inline-flex items-center justify-center debossed-clock-well rounded-lg px-4 py-0.5">
-                  <span className="debossed-clock-numeral font-display font-bold text-[30px] sm:text-[34px] leading-none tabular-nums">
-                    {dayNumber}
-                  </span>
-                </div>
-                <div className="text-[10px] font-semibold text-[#061A3A] mt-1">
-                  {fullDateStr}
+              <div>
+                <div className="text-[11px] font-medium text-[#64748B]">Check-In Grace Window</div>
+                <div className="text-[13.5px] font-semibold text-[#9A6B16] mt-0.5">
+                  {officeLabels.graceWindowLabel}
                 </div>
               </div>
-
-              {/* Compact Live Month Grid */}
-              <div className="px-2 py-1.5 bg-[#FAF8F2]/80">
-                <div className="grid grid-cols-7 gap-0.5 text-center text-[8px] font-bold text-[#64748B] mb-0.5">
-                  <span className="text-[#B91C1C]">Su</span>
-                  <span>Mo</span>
-                  <span>Tu</span>
-                  <span>We</span>
-                  <span>Th</span>
-                  <span>Fr</span>
-                  <span>Sa</span>
-                </div>
-                <div className="grid grid-cols-7 gap-0.5 text-center text-[9px] tabular-nums">
-                  {currentMonthGrid.map((cell) => {
-                    if (cell.day === null) {
-                      return <span key={cell.iso} className="h-[17px]" />;
-                    }
-                    const isToday = cell.day === dayNumber;
-                    const holidayName = holidayDateMap.get(cell.iso);
-                    return (
-                      <span
-                        key={cell.iso}
-                        title={holidayName || cell.iso}
-                        className={`h-[17px] flex items-center justify-center rounded font-semibold ${
-                          isToday
-                            ? 'bg-[#061A3A] text-white ring-1 ring-[#C49635]'
-                            : holidayName
-                            ? 'bg-[#FEF3C7] text-[#92400E]'
-                            : cell.isSunday
-                            ? 'text-[#B91C1C]/75'
-                            : 'text-[#1E293B]'
-                        }`}
-                      >
-                        {cell.day}
-                      </span>
-                    );
-                  })}
+              <div>
+                <div className="text-[11px] font-medium text-[#64748B]">Active Time Zone</div>
+                <div className="text-[13.5px] font-semibold text-[#061A3A] mt-0.5 truncate">
+                  {timeZoneLabel}
                 </div>
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Clean Frosted Office Timing Strip Resting on Bottom Architectural Ledge */}
-        <div
-          className={`relative z-10 bg-white/92 backdrop-blur-md border-t border-[#D7CFC0] px-5 sm:px-8 py-3 ${
-            showWallBackdrop ? 'lg:pl-[41%] lg:pr-[7%]' : ''
-          }`}
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center tabular-nums">
-            <div>
-              <div className="text-[11px] font-medium text-[#64748B]">Official Office Hours</div>
-              <div className="text-[13.5px] font-semibold text-[#061A3A] mt-0.5">
-                {officeLabels.rangeLabel}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] font-medium text-[#64748B]">Check-In Grace Window</div>
-              <div className="text-[13.5px] font-semibold text-[#9A6B16] mt-0.5">
-                {officeLabels.graceWindowLabel}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] font-medium text-[#64748B]">Active Time Zone</div>
-              <div className="text-[13.5px] font-semibold text-[#061A3A] mt-0.5 truncate">
-                {timeZoneLabel}
-              </div>
-            </div>
-          </div>
-        </div>
+        )}
       </section>
 
       {/* Read-only Notice Details Popup when clicking a ticker headline */}
@@ -1036,6 +819,7 @@ interface EmployeeAttendanceSectionProps {
   records: AttendanceRecord[];
   officeSettings?: OfficeHoursSettings;
   onSelectEmployee: (employeeId: string) => void;
+  selfOnlyMode?: boolean;
 }
 
 export const EmployeeAttendanceSection: React.FC<EmployeeAttendanceSectionProps> = ({
@@ -1046,6 +830,7 @@ export const EmployeeAttendanceSection: React.FC<EmployeeAttendanceSectionProps>
   records,
   officeSettings,
   onSelectEmployee,
+  selfOnlyMode = false,
 }) => {
   const liveTodayIso = useMemo(() => getLiveTodayIso(), []);
   const [selectedMonth, setSelectedMonth] = useState<string>(liveTodayIso.slice(0, 7));
@@ -1142,18 +927,28 @@ export const EmployeeAttendanceSection: React.FC<EmployeeAttendanceSectionProps>
           </p>
         </div>
 
-        <select
-          value={employee.id}
-          onChange={(e) => onSelectEmployee(e.target.value)}
-          aria-label="Select employee attendance"
-          className="px-3.5 py-2 rounded-lg bg-white text-[#0F1E36] text-[12.5px] font-semibold border border-[#B5BBC5] focus:outline-none cursor-pointer max-w-[230px]"
-        >
-          {employees.map((emp) => (
-            <option key={emp.id} value={emp.id}>
-              {emp.name} ({emp.id})
-            </option>
-          ))}
-        </select>
+        {selfOnlyMode ? (
+          <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-white/10 border border-white/15 text-[12.5px] font-semibold text-white shrink-0">
+            <span className="w-6 h-6 rounded-full bg-[#C49635] text-[#061A3A] text-[10px] font-bold flex items-center justify-center">
+              {employee.initials}
+            </span>
+            <span>{employee.name}</span>
+            <span className="text-[#E5B95B] tabular-nums">({employee.id})</span>
+          </div>
+        ) : (
+          <select
+            value={employee.id}
+            onChange={(e) => onSelectEmployee(e.target.value)}
+            aria-label="Select employee attendance"
+            className="px-3.5 py-2 rounded-lg bg-white text-[#0F1E36] text-[12.5px] font-semibold border border-[#B5BBC5] focus:outline-none cursor-pointer max-w-[230px]"
+          >
+            {employees.map((emp) => (
+              <option key={emp.id} value={emp.id}>
+                {emp.name} ({emp.id})
+              </option>
+            ))}
+          </select>
+        )}
       </section>
 
       {/* 3 KPI Cards */}

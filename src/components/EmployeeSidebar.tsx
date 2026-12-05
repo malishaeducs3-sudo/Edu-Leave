@@ -3,17 +3,22 @@ import {
   CalendarDays,
   Clock,
   FileText,
+  KeyRound,
   LayoutDashboard,
+  LogOut,
   UserCheck,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { EmployeeSection, WorkspaceConfig } from '../types/leave';
+import { Employee, EmployeeSection, WorkspaceConfig } from '../types/leave';
 
 interface EmployeeSidebarProps {
   activeSection: EmployeeSection;
   onSelectSection: (section: EmployeeSection) => void;
   pendingLeaveCount: number;
   workspaceConfig?: WorkspaceConfig;
+  loggedInEmployee?: Employee;
+  onEmployeeSignOut?: () => void;
+  onOpenChangePassword?: () => void;
 }
 
 const SIDEBAR_ITEMS: Array<{
@@ -33,6 +38,9 @@ export const EmployeeSidebar: React.FC<EmployeeSidebarProps> = ({
   onSelectSection,
   pendingLeaveCount,
   workspaceConfig,
+  loggedInEmployee,
+  onEmployeeSignOut,
+  onOpenChangePassword,
 }) => {
   const structure = workspaceConfig?.structure;
   const isRightSidebar = workspaceConfig?.style.sidebarPosition === 'right';
@@ -49,7 +57,8 @@ export const EmployeeSidebar: React.FC<EmployeeSidebarProps> = ({
     return true;
   });
 
-  const visibleItems = filteredItems.length > 0 ? filteredItems : SIDEBAR_ITEMS;
+  const visibleItems = filteredItems;
+  if (visibleItems.length === 0) return null;
 
   return (
     <aside className="w-full lg:w-[228px] shrink-0 lg:sticky lg:top-[88px] lg:mt-[126px] z-20">
@@ -126,6 +135,55 @@ export const EmployeeSidebar: React.FC<EmployeeSidebarProps> = ({
           );
         })}
       </nav>
+
+      {loggedInEmployee && onEmployeeSignOut && (
+        <div
+          className={`mt-4 bg-[#F2EFE7] border border-[#DDD7C9] p-3.5 space-y-2.5 ${
+            isRightSidebar ? 'rounded-lg lg:rounded-l-none' : 'rounded-lg lg:rounded-r-none'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              style={{ backgroundColor: primaryColor }}
+              className="w-8 h-8 rounded-full text-[#E5B95B] text-[11px] font-bold flex items-center justify-center shrink-0"
+            >
+              {loggedInEmployee.initials}
+            </span>
+            <div className="min-w-0">
+              <div className="text-[12.5px] font-bold text-[#071A3C] truncate">
+                {loggedInEmployee.name}
+              </div>
+              <div className="text-[11px] font-semibold text-[#64748B] tabular-nums truncate">
+                {loggedInEmployee.id} · Private
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+            {onOpenChangePassword && (
+              <button
+                type="button"
+                onClick={onOpenChangePassword}
+                className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md bg-white border border-[#D8D1C2] hover:border-[#C49635] text-[11px] font-semibold text-[#0F1E36] cursor-pointer transition-colors"
+                title="Change your login password"
+              >
+                <KeyRound className="w-3 h-3 text-[#9A6B16]" />
+                <span>Password</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onEmployeeSignOut}
+              className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md bg-white border border-[#E5C9C9] hover:bg-[#FEF2F2] text-[11px] font-semibold text-[#B91C1C] cursor-pointer transition-colors ${
+                onOpenChangePassword ? '' : 'col-span-2'
+              }`}
+            >
+              <LogOut className="w-3 h-3" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+      )}
     </aside>
   );
 };

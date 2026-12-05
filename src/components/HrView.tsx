@@ -11,11 +11,15 @@ import {
   Sparkles,
   Trash2,
   Users,
+  Wifi,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { EmployeeDigitalProfile } from './EmployeeDigitalProfile';
 import { EmployeeNoticeSection } from './EmployeeWorkspaceSections';
+import { LiveOffice3DScene } from './LiveOffice3DScene';
+import { OfficeIpMonitorPanel } from './OfficeIpMonitorPanel';
+import { OfficeIpNode } from '../data/officeIpNodes';
 import { TeamCalendarView } from './TeamCalendarView';
 import {
   EmployeePortfolioSection,
@@ -33,6 +37,7 @@ import {
   OfficeHoursSettings,
   PublicHoliday,
   RequestStatus,
+  WorkspaceConfig,
 } from '../types/leave';
 import { LEAVE_TYPE_META } from '../data/seedData';
 import {
@@ -78,9 +83,19 @@ interface HrViewProps {
   onSaveNotice: (notice: NoticeItem) => void;
   onDeleteNotice: (noticeId: string) => void;
   officeSettings?: OfficeHoursSettings;
+  workspaceConfig?: WorkspaceConfig;
+  ipNodes?: OfficeIpNode[];
+  onChangeIpNodes?: React.Dispatch<React.SetStateAction<OfficeIpNode[]>>;
 }
 
-type HrSectionBox = 'approvals' | 'calendar' | 'portfolio' | 'holidays' | 'attendance' | 'notice';
+type HrSectionBox =
+  | 'approvals'
+  | 'calendar'
+  | 'portfolio'
+  | 'holidays'
+  | 'attendance'
+  | 'notice'
+  | 'live_ip';
 
 export const HrView: React.FC<HrViewProps> = ({
   employees,
@@ -113,8 +128,15 @@ export const HrView: React.FC<HrViewProps> = ({
   onSaveNotice,
   onDeleteNotice,
   officeSettings,
+  workspaceConfig,
+  ipNodes,
+  onChangeIpNodes,
 }) => {
   const [activeBox, setActiveBox] = useState<HrSectionBox>('approvals');
+  const [focusedStationRequest, setFocusedStationRequest] = useState<{
+    stationId: string;
+    nonce: number;
+  } | null>(null);
 
   // Approval Queue state
   const [statusFilter, setStatusFilter] = useState<'all' | RequestStatus>('with_hr');
@@ -185,14 +207,21 @@ export const HrView: React.FC<HrViewProps> = ({
   const approvedCount = requests.filter((r) => r.status === 'approved').length;
   const pendingLeadCount = requests.filter((r) => r.status === 'pending_lead').length;
   const publishedNoticesCount = notices.filter((n) => Boolean(n.published)).length;
+  const onlinePcCount = (ipNodes || []).filter(
+    (n) => n.kind !== 'router' && n.status === 'online'
+  ).length;
 
-  const sectionBoxes = [
+  const structure = workspaceConfig?.structure;
+  const showSummaryStrip = structure?.hrShowSummaryStrip ?? true;
+
+  const allSectionBoxes = [
     {
       id: 'approvals' as const,
       title: 'Final approvals',
       description: 'Review & give final HR sign-off',
       badge: `${waitingHrCount} waiting`,
       icon: ClipboardCheck,
+      visible: structure?.hrShowApprovalsBox ?? true,
     },
     {
       id: 'calendar' as const,
@@ -200,6 +229,7 @@ export const HrView: React.FC<HrViewProps> = ({
       description: '28-day leave schedule & reasons',
       badge: '28-day view',
       icon: CalendarDays,
+      visible: structure?.hrShowCalendarBox ?? true,
     },
     {
       id: 'portfolio' as const,
@@ -207,6 +237,7 @@ export const HrView: React.FC<HrViewProps> = ({
       description: 'Leave balances, details & add staff',
       badge: `${employees.length} staff`,
       icon: Users,
+      visible: structure?.hrShowPortfolioBox ?? true,
     },
     {
       id: 'holidays' as const,
@@ -214,6 +245,7 @@ export const HrView: React.FC<HrViewProps> = ({
       description: '2026–2027 observances & calendar',
       badge: `${holidays.length} holidays`,
       icon: Sparkles,
+      visible: structure?.hrShowHolidaysBox ?? true,
     },
     {
       id: 'attendance' as const,
@@ -221,6 +253,7 @@ export const HrView: React.FC<HrViewProps> = ({
       description: 'Register Book, logs & 1-click PDF',
       badge: `${employees.length} tracked`,
       icon: Clock,
+      visible: structure?.hrShowAttendanceBox ?? true,
     },
     {
       id: 'notice' as const,
@@ -228,8 +261,25 @@ export const HrView: React.FC<HrViewProps> = ({
       description: 'Create, publish & manage circulars',
       badge: `${publishedNoticesCount} live`,
       icon: Bell,
+      visible: structure?.hrShowNoticeBox ?? true,
+    },
+    {
+      id: 'live_ip' as const,
+      title: 'Live Office IP',
+      description: '3D PC status & 192.168.2.x monitor',
+      badge: `${onlinePcCount} online`,
+      icon: Wifi,
+      visible: Boolean(ipNodes && onChangeIpNodes),
     },
   ];
+
+  const sectionBoxes = allSectionBoxes.filter((b) => b.visible);
+
+  useEffect(() => {
+    if (sectionBoxes.length > 0 && !sectionBoxes.some((b) => b.id === activeBox)) {
+      setActiveBox(sectionBoxes[0].id);
+    }
+  }, [sectionBoxes, activeBox]);
 
   return (
     <div className="space-y-6">
@@ -260,38 +310,59 @@ export const HrView: React.FC<HrViewProps> = ({
       </section>
 
       {/* Summary Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
-          <div className="text-[13px] text-[#475569] font-medium">Waiting for HR</div>
-          <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
-            {waitingHrCount}
+      {showSummaryStrip && (
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
+            <div className="text-[13px] text-[#475569] font-medium">Waiting for HR</div>
+            <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
+              {waitingHrCount}
+            </div>
+            <div className="text-[12px] text-[#64748B] mt-2">Approved by team lead</div>
           </div>
-          <div className="text-[12px] text-[#64748B] mt-2">Approved by team lead</div>
-        </div>
-        <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
-          <div className="text-[13px] text-[#475569] font-medium">Final approved</div>
-          <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
-            {approvedCount}
+          <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
+            <div className="text-[13px] text-[#475569] font-medium">Final approved</div>
+            <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
+              {approvedCount}
+            </div>
+            <div className="text-[12px] text-[#64748B] mt-2">Recorded in payroll &amp; calendar</div>
           </div>
-          <div className="text-[12px] text-[#64748B] mt-2">Recorded in payroll & calendar</div>
-        </div>
-        <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
-          <div className="text-[13px] text-[#475569] font-medium">Active employees</div>
-          <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
-            {employees.length}
+          <div className="bg-white border border-[#EAE5DA] rounded-2xl px-5 py-4">
+            <div className="text-[13px] text-[#475569] font-medium">Active employees</div>
+            <div className="font-display font-bold text-[32px] text-[#071A3C] tabular-nums mt-2 leading-none">
+              {employees.length}
+            </div>
+            <div className="text-[12px] text-[#64748B] mt-2 tabular-nums">
+              {pendingLeadCount} awaiting team lead
+            </div>
           </div>
-          <div className="text-[12px] text-[#64748B] mt-2 tabular-nums">
-            {pendingLeadCount} awaiting team lead
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* 6 Interactive Heading Boxes */}
-      <section
-        aria-label="HR workspace sections"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5"
-      >
-        {sectionBoxes.map((box) => {
+      {/* Interactive Heading Boxes */}
+      {sectionBoxes.length === 0 ? (
+        <div className="bg-white border border-[#EAE5DA] rounded-2xl p-8 text-center text-[13.5px] text-[#64748B]">
+          All HR workspace modules are currently hidden from Control Panel.
+        </div>
+      ) : (
+        <section
+          aria-label="HR workspace sections"
+          className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 ${
+            sectionBoxes.length >= 7
+              ? 'xl:grid-cols-7'
+              : sectionBoxes.length === 6
+              ? 'xl:grid-cols-6'
+              : sectionBoxes.length === 5
+              ? 'xl:grid-cols-5'
+              : sectionBoxes.length === 4
+              ? 'xl:grid-cols-4'
+              : sectionBoxes.length === 3
+              ? 'xl:grid-cols-3'
+              : sectionBoxes.length === 2
+              ? 'xl:grid-cols-2'
+              : 'xl:grid-cols-1'
+          }`}
+        >
+          {sectionBoxes.map((box) => {
           const Icon = box.icon;
           const isActive = activeBox === box.id;
 
@@ -357,9 +428,11 @@ export const HrView: React.FC<HrViewProps> = ({
             </motion.button>
           );
         })}
-      </section>
+        </section>
+      )}
 
       {/* Active Section Content */}
+      {sectionBoxes.length > 0 && (
       <AnimatePresence mode="wait">
         {activeBox === 'approvals' && (
           <motion.section
@@ -723,7 +796,39 @@ export const HrView: React.FC<HrViewProps> = ({
             />
           </motion.section>
         )}
+
+        {activeBox === 'live_ip' && ipNodes && onChangeIpNodes && (
+          <motion.section
+            key="hr-box-live-ip"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-white border border-[#EAE5DA] rounded-2xl overflow-hidden flex flex-col xl:flex-row min-h-[540px]"
+          >
+            <div className="flex-1 min-w-0 flex flex-col min-h-[480px]">
+              <LiveOffice3DScene
+                employees={employees}
+                requests={requests}
+                records={attendanceRecords}
+                currentEmployee={employees[0]}
+                branchName="Mohakhali Branch"
+                ipNodes={ipNodes}
+                focusedStationRequest={focusedStationRequest}
+              />
+            </div>
+            <OfficeIpMonitorPanel
+              nodes={ipNodes}
+              onChangeNodes={onChangeIpNodes}
+              compactTitle="HR Live Presence"
+              onFocusStation={(stationId) =>
+                setFocusedStationRequest({ stationId, nonce: Date.now() })
+              }
+            />
+          </motion.section>
+        )}
       </AnimatePresence>
+      )}
 
       {/* Keep Portfolio Details Modal functional when clicking employee names from Approvals */}
       {activeBox !== 'portfolio' && (

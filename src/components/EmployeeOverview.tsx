@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Check, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Employee, LeaveRequest, LeaveType, PublicHoliday } from '../types/leave';
+import { Employee, LeaveRequest, LeaveType, PublicHoliday, WorkspaceConfig } from '../types/leave';
 import { LEAVE_TYPES_ORDER, LEAVE_TYPE_META, TODAY_ISO } from '../data/seedData';
 import {
   calculateEmployeeBalances,
@@ -30,6 +30,8 @@ interface EmployeeOverviewProps {
     coveringOfficerName?: string;
   }) => void;
   onWithdrawRequest: (requestId: string) => void;
+  workspaceConfig?: WorkspaceConfig;
+  selfOnlyMode?: boolean;
 }
 
 export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
@@ -40,7 +42,11 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
   onSelectEmployee,
   onSubmitLeave,
   onWithdrawRequest,
+  workspaceConfig,
+  selfOnlyMode = false,
 }) => {
+  const showBalanceCards = workspaceConfig?.structure.showLeaveBalanceCards ?? true;
+  const showHistoryBox = workspaceConfig?.structure.showLeaveHistoryBox ?? true;
   const balances = useMemo(
     () => calculateEmployeeBalances(employee, requests),
     [employee, requests]
@@ -277,6 +283,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
       </section>
 
       {/* 4 Leave Balance Cards */}
+      {showBalanceCards && (
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {LEAVE_TYPES_ORDER.map((type) => {
           const meta = LEAVE_TYPE_META[type];
@@ -347,6 +354,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
           );
         })}
       </section>
+      )}
 
       {/* Apply for Leave Card */}
       <section className="bg-white border border-[#EAE5DA] rounded-2xl p-6 sm:p-7">
@@ -462,32 +470,52 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
                 </label>
 
                 <div className="relative" ref={empDropdownRef}>
-                  <motion.button
-                    id="employee-name-dropdown"
-                    type="button"
-                    aria-haspopup="listbox"
-                    aria-expanded={empDropdownOpen}
-                    whileTap={{ scale: 0.985 }}
-                    onClick={() => setEmpDropdownOpen((o) => !o)}
-                    className="w-full h-[44px] flex items-center justify-between gap-1.5 rounded-lg recessed-3d-field px-3 text-left transition-all cursor-pointer focus:outline-none"
-                  >
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      <span className="w-5 h-5 rounded-full bg-[#EAF0F9] text-[#1E3A63] text-[9px] font-bold flex items-center justify-center shrink-0">
-                        {employee.initials}
+                  {selfOnlyMode ? (
+                    <div
+                      id="employee-name-dropdown"
+                      className="w-full h-[44px] flex items-center justify-between gap-1.5 rounded-lg bg-[#F5F3EC] border border-[#E2DDD1] px-3 text-left select-none"
+                      title={`${employee.name} (${employee.id})`}
+                    >
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <span className="w-5 h-5 rounded-full bg-[#081C3E] text-[#E5B95B] text-[9px] font-bold flex items-center justify-center shrink-0">
+                          {employee.initials}
+                        </span>
+                        <span className="text-[12.5px] font-semibold text-[#0F1E36] truncate">
+                          {employee.name}
+                        </span>
                       </span>
-                      <span className="text-[12.5px] font-semibold text-[#0F1E36] truncate">
-                        {employee.name}
+                      <span className="text-[10.5px] font-semibold text-[#64748B] tabular-nums shrink-0">
+                        {employee.id}
                       </span>
-                    </span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 text-[#556378] shrink-0 transition-transform duration-150 ${
-                        empDropdownOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </motion.button>
+                    </div>
+                  ) : (
+                    <motion.button
+                      id="employee-name-dropdown"
+                      type="button"
+                      aria-haspopup="listbox"
+                      aria-expanded={empDropdownOpen}
+                      whileTap={{ scale: 0.985 }}
+                      onClick={() => setEmpDropdownOpen((o) => !o)}
+                      className="w-full h-[44px] flex items-center justify-between gap-1.5 rounded-lg recessed-3d-field px-3 text-left transition-all cursor-pointer focus:outline-none"
+                    >
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <span className="w-5 h-5 rounded-full bg-[#EAF0F9] text-[#1E3A63] text-[9px] font-bold flex items-center justify-center shrink-0">
+                          {employee.initials}
+                        </span>
+                        <span className="text-[12.5px] font-semibold text-[#0F1E36] truncate">
+                          {employee.name}
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 text-[#556378] shrink-0 transition-transform duration-150 ${
+                          empDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </motion.button>
+                  )}
 
                   <AnimatePresence>
-                    {empDropdownOpen && (
+                    {!selfOnlyMode && empDropdownOpen && (
                       <motion.div
                         role="listbox"
                         aria-label="Select employee name"
@@ -973,6 +1001,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
       </section>
 
       {/* Track my Leave — Single Unified Box List */}
+      {showHistoryBox && (
       <section className="bg-white border border-[#EAE5DA] rounded-2xl p-6 sm:p-7">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-display font-bold text-[19px] text-[#071A3C]">
@@ -1132,6 +1161,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
           </div>
         )}
       </section>
+      )}
     </div>
   );
 };

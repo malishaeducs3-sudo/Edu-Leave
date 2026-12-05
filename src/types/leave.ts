@@ -20,15 +20,35 @@ export interface WorkspaceStyleConfig {
 }
 
 export interface WorkspaceStructureConfig {
+  // Employee Sidebar Sections
   showDashboardSection: boolean;
   showPortfolioSection: boolean;
   showLeaveSection: boolean;
   showAttendanceSection: boolean;
   showHolidaySection: boolean;
+  // Employee Internal Subjects / Boxes
   showNoticeTicker: boolean;
   showWallBackdrop: boolean;
+  showDashboardTimingStrip: boolean;
+  showLeaveBalanceCards: boolean;
+  showLeaveHistoryBox: boolean;
+  // Top Role Switcher Portals
   showTeamLeadPortal: boolean;
   showHrPortal: boolean;
+  // Team Lead Workspace Boxes
+  leadShowSummaryStrip: boolean;
+  leadShowRequestsBox: boolean;
+  leadShowCalendarBox: boolean;
+  leadShowPortfolioBox: boolean;
+  leadShowHolidaysBox: boolean;
+  // HR Workspace Boxes
+  hrShowSummaryStrip: boolean;
+  hrShowApprovalsBox: boolean;
+  hrShowCalendarBox: boolean;
+  hrShowPortfolioBox: boolean;
+  hrShowHolidaysBox: boolean;
+  hrShowAttendanceBox: boolean;
+  hrShowNoticeBox: boolean;
 }
 
 export interface WorkspaceConfig {
@@ -135,6 +155,10 @@ export interface Employee {
   branch?: EmployeeBranch;
   isTeamLead?: boolean;
   teamLeadName: string;
+  loginEmail?: string;
+  loginPassword?: string;
+  accountActivated?: boolean;
+  registeredDisplayName?: string;
   quotas: LeaveQuota;
   profile?: EmployeeProfileData;
 }

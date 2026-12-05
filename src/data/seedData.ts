@@ -14,6 +14,7 @@ export const TODAY_ISO = '2026-11-28';
 
 export const TEAM_LEAD_PIN = 'it123';
 export const HR_PIN = 'hr123';
+export const DEFAULT_EMPLOYEE_PASSWORD = 'emp123';
 export const CONTROL_PANEL_ADMIN_EMAIL = 'admin@malishaedu.com';
 export const CONTROL_PANEL_ADMIN_PASSWORD = 'admin123';
 
@@ -34,8 +35,23 @@ export const DEFAULT_WORKSPACE_CONFIG: WorkspaceConfig = {
     showHolidaySection: true,
     showNoticeTicker: true,
     showWallBackdrop: true,
+    showDashboardTimingStrip: true,
+    showLeaveBalanceCards: true,
+    showLeaveHistoryBox: true,
     showTeamLeadPortal: true,
     showHrPortal: true,
+    leadShowSummaryStrip: true,
+    leadShowRequestsBox: true,
+    leadShowCalendarBox: true,
+    leadShowPortfolioBox: true,
+    leadShowHolidaysBox: true,
+    hrShowSummaryStrip: true,
+    hrShowApprovalsBox: true,
+    hrShowCalendarBox: true,
+    hrShowPortfolioBox: true,
+    hrShowHolidaysBox: true,
+    hrShowAttendanceBox: true,
+    hrShowNoticeBox: true,
   },
 };
 
@@ -325,6 +341,8 @@ export const INITIAL_EMPLOYEES: Employee[] = RAW_EMPLOYEE_LIST.map((emp) => ({
   title: emp.title,
   branch: emp.branch,
   teamLeadName: 'Team Leader',
+  loginEmail: `${emp.id.toLowerCase()}@malishaedu.com`,
+  loginPassword: DEFAULT_EMPLOYEE_PASSWORD,
   quotas: { ...DEFAULT_QUOTAS },
 }));
 
