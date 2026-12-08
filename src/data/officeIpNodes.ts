@@ -38,7 +38,7 @@ export const INITIAL_OFFICE_IP_NODES: OfficeIpNode[] = [
   },
   {
     ip: '192.168.2.7',
-    officerName: 'Officer 2',
+    officerName: 'Soumik',
     ttlHint: 'Likely PC · TTL 128',
     kind: 'pc',
     status: 'online',
@@ -47,7 +47,7 @@ export const INITIAL_OFFICE_IP_NODES: OfficeIpNode[] = [
   },
   {
     ip: '192.168.2.16',
-    officerName: 'Officer 3',
+    officerName: 'Ovi',
     ttlHint: 'Likely PC · TTL 128',
     kind: 'pc',
     status: 'online',
@@ -56,7 +56,7 @@ export const INITIAL_OFFICE_IP_NODES: OfficeIpNode[] = [
   },
   {
     ip: '192.168.2.38',
-    officerName: 'Officer 4',
+    officerName: 'Ramim',
     ttlHint: 'Likely PC · TTL 128',
     kind: 'pc',
     status: 'offline',
@@ -257,9 +257,13 @@ export function loadOfficeIpNodes(): OfficeIpNode[] {
     return INITIAL_OFFICE_IP_NODES.map((seed) => {
       const saved = savedByIp.get(seed.ip);
       if (!saved) return seed;
+      const savedName = typeof saved.officerName === 'string' ? saved.officerName.trim() : '';
+      const isLegacyOfficerPlaceholder =
+        savedName === 'Officer 2' || savedName === 'Officer 3' || savedName === 'Officer 4';
       return {
         ...seed,
-        officerName: typeof saved.officerName === 'string' ? saved.officerName : seed.officerName,
+        officerName:
+          savedName && !isLegacyOfficerPlaceholder ? saved.officerName : seed.officerName,
         status: saved.status === 'online' || saved.status === 'offline' ? saved.status : seed.status,
         firstActiveTime:
           saved.firstActiveTime === null || typeof saved.firstActiveTime === 'string'

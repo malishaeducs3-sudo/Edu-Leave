@@ -166,9 +166,9 @@ const CCTV_CAMERAS: CctvCameraSpec[] = [
   {
     id: 'cctv-md',
     roomLabel: 'MD Sir Room',
-    mountPos: [3.12, 0.8 + 1.76, -0.35],
+    mountPos: [3.12, 0.8 + 1.76, -1.72],
     mountYaw: Math.PI * 0.68,
-    lensPos: [3.22, 0.8 + 1.72, -0.45],
+    lensPos: [3.22, 0.8 + 1.72, -1.8],
     lookAt: [6.3, 0.8 + 0.55, -1.9],
     fov: 70,
   },
@@ -184,9 +184,9 @@ const CCTV_CAMERAS: CctvCameraSpec[] = [
   {
     id: 'cctv-reception',
     roomLabel: 'Reception & Main Door',
-    mountPos: [-7.42, 1.98, -1.55],
+    mountPos: [-9.28, 1.82, -1.62],
     mountYaw: Math.PI * 0.44,
-    lensPos: [-7.32, 1.94, -1.62],
+    lensPos: [-9.18, 1.78, -1.68],
     lookAt: [-5.1, 0.72, -1.9],
     fov: 74,
   },
@@ -448,6 +448,101 @@ function createWoodPlankTexture(maxAnisotropy: number): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(3, 3);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function createMarbleFloorTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const size = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#F3F5F8';
+    ctx.fillRect(0, 0, size, size);
+
+    const tiles = 4;
+    const step = size / tiles;
+    const slabPalette = ['#F9FAFB', '#F3F4F6', '#F8F7F4', '#EEF2F6'];
+
+    for (let tx = 0; tx < tiles; tx++) {
+      for (let ty = 0; ty < tiles; ty++) {
+        const x0 = tx * step;
+        const y0 = ty * step;
+        ctx.fillStyle = slabPalette[(tx * 3 + ty * 5) % slabPalette.length];
+        ctx.fillRect(x0 + 2, y0 + 2, step - 4, step - 4);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x0 + 2, y0 + 2, step - 4, step - 4);
+        ctx.clip();
+
+        // Diagonal primary marble veins
+        const seed = tx * 31 + ty * 17;
+        for (let v = 0; v < 4; v++) {
+          ctx.beginPath();
+          const startX = x0 + ((seed * 19 + v * 67) % step);
+          const startY = y0 + (v % 2 === 0 ? 0 : ((seed * 13 + v * 43) % step));
+          ctx.moveTo(startX, startY);
+          const cp1x = x0 + ((seed * 23 + v * 89) % step);
+          const cp1y = y0 + ((seed * 29 + v * 53) % step);
+          const cp2x = x0 + ((seed * 41 + v * 71) % step);
+          const cp2y = y0 + ((seed * 37 + v * 97) % step);
+          const endX = x0 + ((seed * 59 + v * 109) % step);
+          const endY = y0 + step;
+          ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, endX, endY);
+          ctx.strokeStyle =
+            v % 3 === 0 ? 'rgba(180, 154, 112, 0.18)' : 'rgba(148, 163, 184, 0.24)';
+          ctx.lineWidth = v === 0 ? 2.4 : 1.25;
+          ctx.stroke();
+        }
+
+        // Secondary delicate wispy mineral veins
+        for (let w = 0; w < 5; w++) {
+          ctx.beginPath();
+          const wx = x0 + ((seed * 11 + w * 47) % step);
+          const wy = y0 + ((seed * 17 + w * 61) % step);
+          ctx.moveTo(wx, wy);
+          ctx.quadraticCurveTo(
+            wx + ((w % 2 === 0 ? 1 : -1) * 48),
+            wy + 34,
+            wx + ((w % 3 === 0 ? -1 : 1) * 76),
+            wy + 72
+          );
+          ctx.strokeStyle = 'rgba(100, 116, 139, 0.14)';
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Subtle inner bevel highlight
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x0 + 3, y0 + 3, step - 6, step - 6);
+      }
+    }
+
+    // Precision architectural marble grout lines
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= tiles; i++) {
+      const p = i * step;
+      ctx.beginPath();
+      ctx.moveTo(p, 0);
+      ctx.lineTo(p, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, p);
+      ctx.lineTo(size, p);
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3.2, 3.2);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAnisotropy;
   return tex;
@@ -1276,6 +1371,323 @@ function createGroupPhotoStripTexture(maxAnisotropy: number): THREE.CanvasTextur
   return tex;
 }
 
+function createWalnutDeskTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#5B3B26';
+    ctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 3) {
+      ctx.fillStyle = y % 9 === 0 ? 'rgba(38, 22, 12, 0.28)' : 'rgba(138, 92, 58, 0.14)';
+      ctx.fillRect(0, y, size, 1.8);
+    }
+    for (let s = 0; s < 16; s++) {
+      ctx.fillStyle = s % 2 === 0 ? 'rgba(32, 18, 10, 0.16)' : 'rgba(155, 106, 68, 0.1)';
+      ctx.fillRect(0, s * 32 + (s % 3) * 4, size, 6);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function createCalligraphyFrameTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 320;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#18181B';
+    ctx.fillRect(0, 0, 256, 320);
+    ctx.fillStyle = '#F3F4F6';
+    ctx.fillRect(18, 20, 220, 280);
+    ctx.strokeStyle = '#D1D5DB';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(40, 44, 176, 232);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(46, 50, 164, 220);
+
+    // Ornate circular silver-grey Islamic calligraphy medallion
+    ctx.strokeStyle = '#9CA3AF';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(128, 160, 56, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#6B7280';
+    ctx.font = 'bold 58px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('الله', 128, 162);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function createMustCheckPosterTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 360;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(0, 0, 256, 360);
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(2, 2, 252, 356);
+
+    // Red circle badge "11"
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.arc(218, 42, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('11', 218, 47);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#1E293B';
+    ctx.font = 'bold 21px sans-serif';
+    ctx.fillText('MUST CHECK', 20, 44);
+    ctx.fillText('BEFORE', 20, 68);
+    ctx.fillStyle = '#DC2626';
+    ctx.fillText('SUBMIT', 20, 92);
+
+    const items = [
+      'Full Name',
+      'Nationality',
+      'Passport',
+      'Sex',
+      'Marital Status',
+      'Date of Birth',
+      'Place of Birth',
+      'Home Address & Tel',
+      'Highest Academic',
+      'Document Check',
+    ];
+    items.forEach((lbl, idx) => {
+      const ry = 122 + idx * 22;
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(18, ry + 6);
+      ctx.lineTo(238, ry + 6);
+      ctx.stroke();
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 11px sans-serif';
+      ctx.fillText(lbl, 22, ry);
+      ctx.strokeStyle = '#94A3B8';
+      ctx.strokeRect(222, ry - 9, 10, 10);
+    });
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function createWallRosterSheetTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 360;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(0, 0, 256, 360);
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(2, 2, 252, 356);
+
+    ctx.fillStyle = '#EA580C';
+    ctx.fillRect(14, 18, 228, 16);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.fillText('LIST / SCHEDULE REFERENCE', 20, 29);
+
+    for (let r = 0; r < 24; r++) {
+      const y = 42 + r * 12.5;
+      ctx.fillStyle = r % 2 === 0 ? '#F1F5F9' : '#FFFFFF';
+      ctx.fillRect(14, y, 228, 11);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(18, y + 4, 48, 3);
+      ctx.fillRect(78, y + 4, 62, 3);
+      ctx.fillRect(154, y + 4, 34, 3);
+      ctx.fillRect(198, y + 4, 38, 3);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function createPartexTissueTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Colorful Partex curved wave ribbons
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(40, 220, 95, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0EA5E9';
+    ctx.beginPath();
+    ctx.arc(215, 210, 90, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#EC4899';
+    ctx.beginPath();
+    ctx.arc(235, 75, 55, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Red PARTEX brand pill
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(68, 72, 120, 36);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PARTEX', 128, 98);
+    ctx.fillStyle = '#334155';
+    ctx.font = 'italic 600 18px sans-serif';
+    ctx.fillText('Clean', 128, 134);
+    ctx.font = '600 14px sans-serif';
+    ctx.fillText('Hand Towel', 128, 158);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function createApplePenHolderTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#7DD3FC';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Repeated navy apple icons across cylinder wrap
+    ctx.fillStyle = '#1E3A8A';
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 5; col++) {
+        const ax = 24 + col * 48 + (row % 2) * 18;
+        const ay = 32 + row * 56;
+        ctx.beginPath();
+        ctx.arc(ax, ay, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0369A1';
+        ctx.fillRect(ax - 1, ay - 16, 3, 6);
+        ctx.fillStyle = '#1E3A8A';
+      }
+    }
+
+    // Small peach sticky note label ("PP-19")
+    ctx.fillStyle = '#FDBA74';
+    ctx.fillRect(102, 108, 52, 34);
+    ctx.strokeStyle = '#9A3412';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(102, 108, 52, 34);
+    ctx.fillStyle = '#1E293B';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PP-19', 128, 130);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function createMalishaMugTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(96, 56);
+    ctx.quadraticCurveTo(128, 72, 160, 42);
+    ctx.stroke();
+    ctx.fillStyle = '#0F172A';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('MalishaEdu', 128, 86);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+function createTuhinMonitorScreenTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 288;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Browser / IDE outer dark frame
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(0, 0, 512, 288);
+    // Top browser tabs bar
+    ctx.fillStyle = '#1F2937';
+    ctx.fillRect(0, 0, 512, 20);
+    // Left dark IDE chat panel
+    ctx.fillStyle = '#161B26';
+    ctx.fillRect(0, 20, 128, 248);
+    ctx.fillStyle = '#374151';
+    ctx.fillRect(10, 34, 108, 22);
+    ctx.fillRect(10, 68, 94, 16);
+    ctx.fillRect(10, 96, 108, 36);
+    ctx.fillRect(10, 146, 86, 14);
+    // Main white Edu-Leave app viewport
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(132, 22, 376, 244);
+    // Gold Edu-Leave badge & red notice banner
+    ctx.fillStyle = '#B88928';
+    ctx.fillRect(142, 30, 46, 12);
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(194, 48, 72, 12);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(194, 66, 300, 174);
+    // Simulated 3D blue-floor office inside preview frame
+    ctx.fillStyle = '#93C5FD';
+    ctx.fillRect(216, 118, 256, 102);
+    ctx.fillStyle = '#1E3A8A';
+    ctx.fillRect(236, 152, 46, 28);
+    ctx.fillRect(318, 152, 46, 28);
+    ctx.fillRect(398, 152, 46, 28);
+    // Windows 11 taskbar at bottom
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillRect(0, 268, 512, 20);
+    ctx.fillStyle = '#2563EB';
+    ctx.fillRect(210, 273, 10, 10);
+    ctx.fillStyle = '#0EA5E9';
+    ctx.fillRect(226, 273, 10, 10);
+    ctx.fillStyle = '#F59E0B';
+    ctx.fillRect(242, 273, 10, 10);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
 export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
   employees,
   requests,
@@ -1346,16 +1758,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
   }, [ipNodes]);
 
   const directoryEntries = useMemo<DirectoryPersonEntry[]>(() => {
-    const list: DirectoryPersonEntry[] = [
-      {
-        id: 'actor-md-sir',
-        name: 'MD Sir',
-        role: 'Managing Director',
-        baseRoom: 'MD Sir Room',
-        floorLevel: 'upper',
-        isTeamLead: true,
-      },
-    ];
+    const list: DirectoryPersonEntry[] = [];
     stations.forEach((st) => {
       if (st.isOpenDesk || st.patrolRoaming) return;
       const mappedIp = ipByStationMap.get(st.id);
@@ -1796,6 +2199,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
 
     // Procedural PBR Textures
     const mainTileTex = track(createProceduralTileTexture('#ECEFF4', '#DCE2EC', 6, 6, maxAnisotropy));
+    const marbleTileTex = track(createMarbleFloorTexture(maxAnisotropy));
     const blueMadurTileTex = track(createBlueMadurTexture(maxAnisotropy, 3, 3, false));
     const blueMadurMatTex = track(createBlueMadurTexture(maxAnisotropy, 1, 1, true));
     const monitorScreenTex = track(createMonitorScreenTexture('#38BDF8', maxAnisotropy));
@@ -1804,6 +2208,16 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     // Shared Architectural Materials
     const mainFloorMat = track(
       new THREE.MeshStandardMaterial({ map: mainTileTex, roughness: 0.72, metalness: 0.04 })
+    );
+    const marbleFloorMat = track(
+      new THREE.MeshStandardMaterial({
+        map: marbleTileTex,
+        roughness: 0.22,
+        metalness: 0.08,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
     );
     const blueMadurMat = track(
       new THREE.MeshStandardMaterial({
@@ -1947,9 +2361,11 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     addUpperSlab(-6.5, -9.8, 5.8, 1.6);   // Belkuni 1 (Top-Left)
     addUpperSlab(-6.5, -5.9, 5.8, 6.2);   // IT Room 1 + NW Washroom 1
     addUpperSlab(-0.3, -7.4, 6.6, 3.2);   // IT Room 2 (Compact U-Shape)
-    addUpperSlab(-0.3, -2.8, 6.6, 6.0);   // Upper part Mezzanine & Prayer Area
-    addUpperSlab(6.0, -10.1, 6.0, 1.6);   // Belkuni 2 (Top-Right)
-    addUpperSlab(6.0, -4.55, 6.0, 9.5);   // IT Room 3 + MD Sir Room (equal width 6.0m)
+    // Upper part Mezzanine & Prayer Area split around recessed Siri Stairwell (X:+1.5..+3.0, Z:-1.6..+0.2)
+    addUpperSlab(-0.3, -3.7, 6.6, 4.2);    // North Mezzanine (Z:-5.8..-1.6)
+    addUpperSlab(-1.05, -0.7, 5.1, 1.8);   // South-West Mezzanine (X:-3.6..+1.5, Z:-1.6..+0.2)
+    addUpperSlab(6.0, -10.1, 6.0, 1.6);    // Belkuni 2 (Top-Right)
+    addUpperSlab(6.0, -4.55, 6.0, 9.5);    // IT Room 3 + MD Sir Room (equal width 6.0m)
 
     // Helper: Fitted Royal Blue Woven Madur Mat on any floor level
     const addBlueMadurMat = (x: number, y: number, z: number, w: number, d: number) => {
@@ -1962,29 +2378,42 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       scene.add(mat);
     };
 
-    // Royal Blue Madur Laid Across Upper & Lower Rooms
-    addBlueMadurMat(-6.5, UPPER_Y, -6.65, 5.35, 4.35);  // IT Room 1
+    // Helper: Polished Marble Stone Floor for IT Room 1, IT Room 3, Ovijit Room & Kitchen
+    const addMarbleStoneFloor = (x: number, y: number, z: number, w: number, d: number) => {
+      const tile = new THREE.Mesh(track(new THREE.PlaneGeometry(w, d)), marbleFloorMat);
+      tile.rotation.x = -Math.PI / 2;
+      tile.position.set(x, y + 0.008, z);
+      tile.receiveShadow = true;
+      scene.add(tile);
+    };
+
+    // Marble Stone Floors (No Blue Carpet) in IT Room 1, IT Room 3, Ovijit Room & Kitchen
+    addMarbleStoneFloor(-6.5, UPPER_Y, -6.6, 5.64, 4.66); // IT Room 1
+    addMarbleStoneFloor(-5.38, UPPER_Y, -3.5, 3.44, 1.28); // IT Room 1 Vestibule
+    addMarbleStoneFloor(6.0, UPPER_Y, -6.8, 5.84, 4.84);  // IT Room 3
+    addMarbleStoneFloor(0.4, 0, 7.4, 3.44, 3.44);        // Ovijit Room
+    addMarbleStoneFloor(5.8, 0, 8.2, 7.04, 5.04);        // Kitchen (Ranna Ghor)
+
+    // Royal Blue Madur Laid Across Remaining Rooms
     addBlueMadurMat(-0.3, UPPER_Y, -7.4, 6.1, 2.85);    // IT Room 2
-    addBlueMadurMat(6.0, UPPER_Y, -6.8, 5.55, 4.55);    // IT Room 3
     addBlueMadurMat(6.0, UPPER_Y, -2.05, 5.55, 4.05);   // MD Sir Room
-    addBlueMadurMat(-0.3, UPPER_Y, -2.8, 6.0, 5.45);    // Upper part Mezzanine
+    addBlueMadurMat(-0.3, UPPER_Y, -3.65, 6.0, 3.85);   // Upper part Mezzanine (North)
+    addBlueMadurMat(-1.0, UPPER_Y, -0.92, 4.6, 1.62);   // Upper part Mezzanine (South-West beside stairs)
     addBlueMadurMat(-10.8, 0, 1.125, 2.45, 4.55);       // Marketing Room (Outward West Wing)
     addBlueMadurMat(-10.0, 0, 5.25, 3.95, 2.95);        // Meeting Room (Outward West Wing)
     addBlueMadurMat(-6.45, 0, 6.45, 2.45, 5.1);         // Lower Hall West Alcove (Outside Meeting/Washroom)
     addBlueMadurMat(-3.2, 0, 7.4, 3.2, 3.2);            // Store Room
-    addBlueMadurMat(0.4, 0, 7.4, 3.2, 3.2);             // Ovijit Room
-    addBlueMadurMat(5.8, 0, 8.2, 6.75, 4.8);            // Kitchen (large)
     addBlueMadurMat(8.2, 0, 2.9, 2.05, 5.0);            // Video Editor Room
     addBlueMadurMat(-0.4, 0, 2.75, 12.4, 5.1);          // Lower part Hall
     addBlueMadurMat(-6.7, 0, -1.9, 4.8, 1.45);          // Main Door & Reception Foyer
 
-    // Blue Woven Namaz / Prayer Carpet centered in Upper Part (-0.3, -2.85)
+    // Blue Woven Namaz / Prayer Carpet centered in Upper Part (-0.35, -2.92)
     const prayerTex = track(createPrayerCarpetTexture(maxAnisotropy));
     const prayerMat = track(
       new THREE.MeshStandardMaterial({ map: prayerTex, roughness: 0.88, metalness: 0.02 })
     );
     const prayerCarpet = new THREE.Mesh(track(new THREE.BoxGeometry(3.8, 0.022, 2.3)), prayerMat);
-    prayerCarpet.position.set(-0.3, UPPER_Y + 0.025, -2.85);
+    prayerCarpet.position.set(-0.35, UPPER_Y + 0.025, -2.92);
     prayerCarpet.receiveShadow = true;
     scene.add(prayerCarpet);
 
@@ -2142,12 +2571,12 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     addWall(-2.25, -5.8, 2.7, 0.14, 1.65, true, UPPER_Y);
     addWall(1.65, -5.8, 2.7, 0.14, 1.65, true, UPPER_Y);
 
-    // IT Room 3 & MD Sir Room Partitions (West wall X=+3.0)
+    // IT Room 3 & MD Sir Room Partitions (West wall X=+3.0; MD Sir door at Z:-2.65..-1.65 clear of recessed stairs)
     addWall(6.0, -4.3, 6.0, 0.14, 1.68, false, UPPER_Y);
     addWall(3.0, -7.4, 0.14, 3.8, 1.68, true, UPPER_Y);
     addWall(3.0, -4.4, 0.14, 0.2, 1.68, true, UPPER_Y);
-    addWall(3.0, -2.825, 0.14, 2.95, 1.68, true, UPPER_Y);
-    addWall(3.0, -0.075, 0.14, 0.55, 1.68, true, UPPER_Y);
+    addWall(3.0, -3.475, 0.14, 1.65, 1.68, true, UPPER_Y);
+    addWall(3.0, -0.725, 0.14, 1.85, 1.68, true, UPPER_Y);
     addWall(6.0, 0.2, 6.0, 0.16, 1.68 + UPPER_Y, false, 0);
 
     // 6) Lower Outward West Wing Partitions (Marketing X:-12.2..-9.4, Meeting & Washroom 2 X:-12.2..-7.8)
@@ -2296,28 +2725,12 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     brandBackdrop.position.set(-1.35, 0.94, 5.51);
     scene.add(brandBackdrop);
 
-    // RED ENTRANCE ARCHWAY OVER RECEPTION FOYER (-7.5, 0, -2.08)
+    // RED ARCH BANNER PRINT MATERIAL & HANGING LANTERNS BY MAIN DOOR
     const redArchMat = track(
       new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42, metalness: 0.08 })
     );
-    [-2.74, -1.42].forEach((az) => {
-      const pillar = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 1.92, 0.12)), redArchMat);
-      pillar.position.set(-7.5, 0.96, az);
-      pillar.castShadow = true;
-      scene.add(pillar);
-    });
-    const archHeader = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.24, 1.46)), redArchMat);
-    archHeader.position.set(-7.5, 1.88, -2.08);
-    scene.add(archHeader);
-    const archBannerFace = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(1.4, 0.2)),
-      track(new THREE.MeshStandardMaterial({ map: archBannerTex, roughness: 0.35 }))
-    );
-    archBannerFace.rotation.y = Math.PI / 2;
-    archBannerFace.position.set(-7.42, 1.88, -2.08);
-    scene.add(archBannerFace);
 
-    // Hanging Red Chinese Lanterns
+    // Hanging Red Chinese Lanterns near Main Door Entrance
     const lanternGoldMat = track(
       new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.75 })
     );
@@ -2338,7 +2751,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       lGrp.add(tassel);
       scene.add(lGrp);
     };
-    addRedLantern(-7.5, 1.56, -2.45);
+    addRedLantern(-9.15, 1.52, -2.52);
     addRedLantern(-9.15, 1.52, -1.55);
 
     // RECEPTION TABLE IN FORMER STAIR SPACE (-5.25, 0, -2.05) FACING MAIN DOOR (-X) + RED KHATA + LIME CHAIR
@@ -2434,14 +2847,37 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     scene.add(khataGrp);
     const khataLabelWorldPos = new THREE.Vector3(-5.25, 1.48, -1.85);
 
-    // "WELCOME To MalishaEdu" on Solid Wall Behind Reception (-3.69 facing -X Main Door) & "Growth of MalishaEdu" by Exit Door
+    // "WELCOME To MalishaEdu" + Printed Red Gate Arch Frame on Solid Wall Behind Reception (-3.69 facing -X Main Door)
     const welcomeBoard = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(2.35, 1.25)),
+      track(new THREE.PlaneGeometry(2.14, 1.16)),
       track(new THREE.MeshStandardMaterial({ map: welcomeStatsTex, roughness: 0.35 }))
     );
     welcomeBoard.rotation.y = -Math.PI / 2;
-    welcomeBoard.position.set(-3.69, 1.32, -1.35);
+    welcomeBoard.position.set(-3.69, 1.08, -1.02);
     scene.add(welcomeBoard);
+
+    // Printed Red Entrance Gate Mural framing & topping the Welcome Board on Reception Back Wall
+    [-2.14, 0.1].forEach((az) => {
+      const pillarPrint = new THREE.Mesh(
+        track(new THREE.BoxGeometry(0.024, 1.72, 0.1)),
+        redArchMat
+      );
+      pillarPrint.position.set(-3.685, 1.24, az);
+      scene.add(pillarPrint);
+    });
+    const archWallBacking = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.024, 0.38, 2.34)),
+      redArchMat
+    );
+    archWallBacking.position.set(-3.685, 1.94, -1.02);
+    scene.add(archWallBacking);
+    const archWallBannerPrint = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(2.26, 0.31)),
+      track(new THREE.MeshStandardMaterial({ map: archBannerTex, roughness: 0.35 }))
+    );
+    archWallBannerPrint.rotation.y = -Math.PI / 2;
+    archWallBannerPrint.position.set(-3.7, 1.94, -1.02);
+    scene.add(archWallBannerPrint);
 
     const growthChartMesh = new THREE.Mesh(
       track(new THREE.PlaneGeometry(1.9, 1.42)),
@@ -2450,34 +2886,35 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     growthChartMesh.position.set(-7.9, 1.05, -2.7);
     scene.add(growthChartMesh);
 
-    // 3 Standing Flags near Reception Foyer
+    // 3 Standing Flags Behind Reception Desk against Solid Back Wall
     [
-      { x: -8.2, z: -1.48, flagHex: 0x006a4e, discHex: 0xf42a41 },
-      { x: -7.88, z: -1.48, flagHex: 0xde2910, discHex: 0xfde047 },
-      { x: -7.56, z: -1.48, flagHex: 0xf8fafc, discHex: 0x1e3a8a },
+      { x: -4.06, z: -2.62, flagHex: 0x006a4e, discHex: 0xf42a41 },
+      { x: -4.06, z: -2.42, flagHex: 0xde2910, discHex: 0xfde047 },
+      { x: -4.06, z: -2.22, flagHex: 0xf8fafc, discHex: 0x1e3a8a },
     ].forEach((fl) => {
-      const fBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.13, 0.05, 12)), teakWoodMat);
+      const fBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.095, 0.115, 0.05, 12)), teakWoodMat);
       fBase.position.set(fl.x, 0.025, fl.z);
       scene.add(fBase);
-      const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.014, 0.014, 1.62, 8)), aluminumMat);
-      pole.position.set(fl.x, 0.82, fl.z);
+      const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.013, 0.013, 1.48, 8)), aluminumMat);
+      pole.position.set(fl.x, 0.76, fl.z);
       scene.add(pole);
-      const finial = new THREE.Mesh(track(new THREE.SphereGeometry(0.028, 8, 8)), lanternGoldMat);
-      finial.position.set(fl.x, 1.64, fl.z);
+      const finial = new THREE.Mesh(track(new THREE.SphereGeometry(0.026, 8, 8)), lanternGoldMat);
+      finial.position.set(fl.x, 1.52, fl.z);
       scene.add(finial);
       const cloth = new THREE.Mesh(
-        track(new THREE.BoxGeometry(0.04, 0.72, 0.32)),
+        track(new THREE.BoxGeometry(0.038, 0.66, 0.28)),
         track(new THREE.MeshStandardMaterial({ color: fl.flagHex, roughness: 0.78 }))
       );
-      cloth.position.set(fl.x, 1.15, fl.z - 0.14);
-      cloth.rotation.y = 0.25;
+      cloth.position.set(fl.x - 0.05, 1.08, fl.z + 0.08);
+      cloth.rotation.y = -0.35;
       scene.add(cloth);
       const emblem = new THREE.Mesh(
-        track(new THREE.CylinderGeometry(0.08, 0.08, 0.048, 12)),
+        track(new THREE.CylinderGeometry(0.072, 0.072, 0.044, 12)),
         track(new THREE.MeshStandardMaterial({ color: fl.discHex, roughness: 0.7 }))
       );
       emblem.rotation.z = Math.PI / 2;
-      emblem.position.set(fl.x, 1.18, fl.z - 0.14);
+      emblem.rotation.y = -0.35;
+      emblem.position.set(fl.x - 0.05, 1.1, fl.z + 0.08);
       scene.add(emblem);
     });
 
@@ -2543,11 +2980,11 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       scene.add(post);
     });
 
-    // 5-Step Wide Staircase ("siri") beside MD Sir Room & Cream Sofa (X:+1.5..+2.95, Z:+0.2..+2.1)
+    // 5-Step Wide Staircase ("siri") recessed INWARD into Upper Mezzanine beside MD Sir Room (X:+1.5..+2.95, Z:-1.6..+0.2)
     const stairGroup = new THREE.Group();
     const stairCenterX = 2.225;
-    const stairWidthX = 1.45;
-    const stairTopZ = 0.2;
+    const stairWidthX = 1.42;
+    const stairTopZ = -1.6;
     const stepRunZ = 0.36;
     const stepRiseY = 0.16;
 
@@ -2605,17 +3042,38 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       }
     );
 
-    // Striped Frosted Glass Stair Enclosure & Sliding Door next to Cream Sofa ("sada sofar sathe glass er door -> siri")
+    // Upper Mezzanine Safety Glass Balustrade along West edge of recessed stairwell (X:+1.50, Z:-1.60..+0.20)
+    const stairWestGuardGlass = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.04, 0.72, 1.82)),
+      glassMat
+    );
+    stairWestGuardGlass.position.set(1.5, UPPER_Y + 0.36, -0.7);
+    stairGroup.add(stairWestGuardGlass);
+
+    const stairWestGuardCap = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.065, 0.045, 1.86)),
+      aluminumMat
+    );
+    stairWestGuardCap.position.set(1.5, UPPER_Y + 0.74, -0.7);
+    stairGroup.add(stairWestGuardCap);
+
+    [-1.58, -0.7].forEach((pz) => {
+      const gPost = new THREE.Mesh(balconyPostGeo, metalFrameMat);
+      gPost.position.set(1.5, UPPER_Y + 0.37, pz);
+      stairGroup.add(gPost);
+    });
+
+    // Striped Frosted Glass Stair Portal & Sliding Door flush at Lower Entrance (Z=+0.18, beside Cream Sofa)
     const stairPortalLintel = new THREE.Mesh(
       track(new THREE.BoxGeometry(1.52, 0.075, 0.1)),
       aluminumMat
     );
-    stairPortalLintel.position.set(stairCenterX, 1.72, 2.08);
+    stairPortalLintel.position.set(stairCenterX, 1.72, 0.18);
     stairGroup.add(stairPortalLintel);
 
     [1.5, 2.18, 2.95].forEach((px) => {
       const pFrame = new THREE.Mesh(track(new THREE.BoxGeometry(0.065, 1.74, 0.085)), aluminumMat);
-      pFrame.position.set(px, 0.87, 2.08);
+      pFrame.position.set(px, 0.87, 0.18);
       stairGroup.add(pFrame);
     });
 
@@ -2623,17 +3081,8 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       track(new THREE.BoxGeometry(0.68, 1.66, 0.032)),
       stripedGlassMat
     );
-    stairRightGlass.position.set(2.56, 0.85, 2.08);
+    stairRightGlass.position.set(2.56, 0.85, 0.18);
     stairGroup.add(stairRightGlass);
-
-    [1.5, 2.95].forEach((sx) => {
-      const sidePanel = new THREE.Mesh(
-        track(new THREE.BoxGeometry(0.03, 1.66, 1.88)),
-        stripedGlassMat
-      );
-      sidePanel.position.set(sx, 0.85, 1.14);
-      stairGroup.add(sidePanel);
-    });
 
     scene.add(stairGroup);
 
@@ -3129,21 +3578,21 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     mdSideBack.position.set(5.15, UPPER_Y + 0.66, -0.45);
     scene.add(mdSideBack);
 
-    // Long Sofa along West Glass Wall (North of MD door so entrance stays clear)
+    // Long Sofa along West Glass Wall (North of MD door at Z:-2.65..-1.65 so entrance stays clear)
     const mdRoomSofaMat = track(
       new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.72, metalness: 0.04 })
     );
     const mdSofaGrp = new THREE.Group();
-    mdSofaGrp.position.set(3.48, UPPER_Y, -2.75);
-    const mdSofaBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.36, 1.72)), mdRoomSofaMat);
+    mdSofaGrp.position.set(3.48, UPPER_Y, -3.44);
+    const mdSofaBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.36, 1.52)), mdRoomSofaMat);
     mdSofaBase.position.set(0, 0.18, 0);
     mdSofaBase.castShadow = true;
     mdSofaGrp.add(mdSofaBase);
-    const mdSofaBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.48, 1.72)), mdRoomSofaMat);
+    const mdSofaBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.48, 1.52)), mdRoomSofaMat);
     mdSofaBack.position.set(-0.27, 0.52, 0);
     mdSofaBack.castShadow = true;
     mdSofaGrp.add(mdSofaBack);
-    [-0.81, 0.81].forEach((az) => {
+    [-0.71, 0.71].forEach((az) => {
       const mdSofaArm = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.24, 0.12)), mdRoomSofaMat);
       mdSofaArm.position.set(0, 0.42, az);
       mdSofaGrp.add(mdSofaArm);
@@ -3180,82 +3629,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       return pGrp;
     };
 
-    // Animated MD Sir Seated Executive Actor inside MD Sir Room (+7.15, UPPER_Y, -0.62, facing North -Z)
-    const mdSirPersonGrp = new THREE.Group();
-    mdSirPersonGrp.position.set(7.15, UPPER_Y, -0.62);
-    mdSirPersonGrp.rotation.y = 0;
-    const mdShirtMat = track(
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.08 })
-    );
-    const mdHairMat = track(
-      new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.72 })
-    );
-    [-0.1, 0.1].forEach((lx) => {
-      const thigh = new THREE.Mesh(track(new THREE.BoxGeometry(0.11, 0.1, 0.32)), pantsMat);
-      thigh.position.set(lx, 0.51, -0.14);
-      mdSirPersonGrp.add(thigh);
-      const shin = new THREE.Mesh(
-        track(new THREE.CylinderGeometry(0.05, 0.044, 0.38, 10)),
-        pantsMat
-      );
-      shin.position.set(lx, 0.24, -0.26);
-      mdSirPersonGrp.add(shin);
-      const shoe = new THREE.Mesh(track(new THREE.BoxGeometry(0.085, 0.055, 0.14)), metalFrameMat);
-      shoe.position.set(lx, 0.035, -0.29);
-      mdSirPersonGrp.add(shoe);
-    });
-    const mdTorso = new THREE.Mesh(
-      track(new THREE.CylinderGeometry(0.16, 0.14, 0.43, 14)),
-      mdShirtMat
-    );
-    mdTorso.position.set(0, 0.75, 0.02);
-    mdTorso.castShadow = true;
-    mdSirPersonGrp.add(mdTorso);
-    const mdCollar = new THREE.Mesh(
-      track(new THREE.CylinderGeometry(0.075, 0.085, 0.05, 12)),
-      ceramicMat
-    );
-    mdCollar.position.set(0, 0.96, 0.02);
-    mdSirPersonGrp.add(mdCollar);
-
-    const makeMdArm = (side: -1 | 1) => {
-      const sh = new THREE.Group();
-      sh.position.set(side * 0.18, 0.9, 0.02);
-      const up = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.034, 0.22, 10)), mdShirtMat);
-      up.position.set(0, -0.1, -0.05);
-      up.rotation.x = -0.65;
-      sh.add(up);
-      const fa = new THREE.Mesh(track(new THREE.CylinderGeometry(0.032, 0.027, 0.24, 10)), skinMat);
-      fa.position.set(side * -0.04, -0.17, -0.21);
-      fa.rotation.x = 1.25;
-      sh.add(fa);
-      return sh;
-    };
-    const mdLeftArm = makeMdArm(-1);
-    const mdRightArm = makeMdArm(1);
-    mdSirPersonGrp.add(mdLeftArm, mdRightArm);
-
-    const mdHeadGroup = new THREE.Group();
-    mdHeadGroup.position.set(0, 1.07, 0.01);
-    const mdNeck = new THREE.Mesh(track(new THREE.CylinderGeometry(0.045, 0.05, 0.07, 10)), skinMat);
-    mdNeck.position.y = -0.08;
-    mdHeadGroup.add(mdNeck);
-    const mdHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.115, 18, 16)), skinMat);
-    mdHead.castShadow = true;
-    mdHeadGroup.add(mdHead);
-    const mdHair = new THREE.Mesh(
-      track(new THREE.SphereGeometry(0.123, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56)),
-      mdHairMat
-    );
-    mdHair.position.y = 0.015;
-    mdHair.rotation.x = 0.22;
-    mdHeadGroup.add(mdHair);
-    mdSirPersonGrp.add(mdHeadGroup);
-    scene.add(mdSirPersonGrp);
-
-    const mdLunchPlateGrp = buildLunchPlateGroup();
-    mdLunchPlateGrp.position.set(7.15, UPPER_Y + 0.76, -1.08);
-    scene.add(mdLunchPlateGrp);
+    // MD Sir Room plants (executive furniture remains intact without MD Sir avatar)
 
     addPottedPlant(8.45, UPPER_Y, -3.75, 0.95);
     addPottedPlant(8.45, UPPER_Y, -0.35, 0.85);
@@ -3735,7 +4109,22 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       stationGrp.rotation.y = station.facingYaw;
 
       const deskTopY = 0.752;
-      const activeScreenMat = station.isTeamLead ? leadScreenMat : screenMat;
+      const isTuhinDesk = station.id === 'st-tuhin';
+      const tuhinScreenTex = isTuhinDesk ? track(createTuhinMonitorScreenTexture(maxAnisotropy)) : null;
+      const activeScreenMat = tuhinScreenTex
+        ? track(
+            new THREE.MeshStandardMaterial({
+              map: tuhinScreenTex,
+              emissiveMap: tuhinScreenTex,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 0.45,
+              roughness: 0.22,
+              metalness: 0.08,
+            })
+          )
+        : station.isTeamLead
+        ? leadScreenMat
+        : screenMat;
       const isExecLead = Boolean(station.isTeamLead);
       const stationScreenMeshes: THREE.Mesh[] = [];
 
@@ -3757,11 +4146,17 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
           monGrp.rotation.y = mIdx === 0 ? 0.18 : -0.18;
         }
 
-        const base = new THREE.Mesh(standBaseGeo, isExecLead ? execGoldMat : aluminumMat);
+        const base = new THREE.Mesh(
+          standBaseGeo,
+          isExecLead ? execGoldMat : isTuhinDesk ? metalFrameMat : aluminumMat
+        );
         base.position.y = 0.008;
         monGrp.add(base);
 
-        const neck = new THREE.Mesh(standNeckGeo, isExecLead ? execGoldMat : aluminumMat);
+        const neck = new THREE.Mesh(
+          standNeckGeo,
+          isExecLead ? execGoldMat : isTuhinDesk ? metalFrameMat : aluminumMat
+        );
         neck.position.set(0, 0.095, -0.02);
         monGrp.add(neck);
 
@@ -3781,13 +4176,50 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         monGrp.add(screen);
         stationScreenMeshes.push(screen);
 
+        if (isTuhinDesk) {
+          // Top-mounted black Webcam centered on ViewSonic monitor bezel
+          const camBody = new THREE.Mesh(
+            track(new THREE.BoxGeometry(0.105, 0.032, 0.028)),
+            metalFrameMat
+          );
+          camBody.position.set(0, 0.432, 0.008);
+          camBody.castShadow = true;
+          monGrp.add(camBody);
+
+          const camLensRing = new THREE.Mesh(
+            track(new THREE.CylinderGeometry(0.013, 0.013, 0.016, 16)),
+            aluminumMat
+          );
+          camLensRing.rotation.x = Math.PI / 2;
+          camLensRing.position.set(0, 0.432, 0.022);
+          monGrp.add(camLensRing);
+
+          const camGlass = new THREE.Mesh(
+            track(new THREE.CylinderGeometry(0.009, 0.009, 0.018, 14)),
+            track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.85 }))
+          );
+          camGlass.rotation.x = Math.PI / 2;
+          camGlass.position.set(0, 0.432, 0.024);
+          monGrp.add(camGlass);
+
+          // Tiny silver ViewSonic brand strip on bottom bezel
+          const vsPlate = new THREE.Mesh(
+            track(new THREE.BoxGeometry(0.065, 0.008, 0.005)),
+            aluminumMat
+          );
+          vsPlate.position.set(0, 0.095, 0.015);
+          monGrp.add(vsPlate);
+        }
+
         stationGrp.add(monGrp);
       });
 
-      // 2. Desk Mat, Mechanical Keyboard, Mouse & Coffee Mug (+ Gold Executive Desk Plaque for Rakib Sir)
-      const matMesh = new THREE.Mesh(deskMatGeo, isExecLead ? execLeatherMat : fabricMat);
-      matMesh.position.set(0, deskTopY + 0.004, 0.1);
-      stationGrp.add(matMesh);
+      // 2. Desk Mat, Mechanical Keyboard, Mouse & Coffee Mug (+ Photo-Matched Tuhin Desk & Wall Setup)
+      if (!isTuhinDesk) {
+        const matMesh = new THREE.Mesh(deskMatGeo, isExecLead ? execLeatherMat : fabricMat);
+        matMesh.position.set(0, deskTopY + 0.004, 0.1);
+        stationGrp.add(matMesh);
+      }
 
       if (isExecLead) {
         const plaque = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.055, 0.05)), execGoldMat);
@@ -3796,20 +4228,205 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       }
 
       const kbMesh = new THREE.Mesh(keyboardGeo, metalFrameMat);
-      kbMesh.position.set(-0.05, deskTopY + 0.015, 0.11);
+      kbMesh.position.set(isTuhinDesk ? -0.02 : -0.05, deskTopY + 0.015, isTuhinDesk ? 0.14 : 0.11);
       stationGrp.add(kbMesh);
 
-      const mouseMesh = new THREE.Mesh(mouseGeo, isExecLead ? execGoldMat : aluminumMat);
-      mouseMesh.position.set(0.18, deskTopY + 0.015, 0.11);
+      const mouseMesh = new THREE.Mesh(
+        mouseGeo,
+        isExecLead ? execGoldMat : isTuhinDesk ? metalFrameMat : aluminumMat
+      );
+      mouseMesh.position.set(isTuhinDesk ? 0.26 : 0.18, deskTopY + 0.015, 0.11);
       stationGrp.add(mouseMesh);
 
-      const mugMesh = new THREE.Mesh(mugGeo, isExecLead ? execGoldMat : ceramicMat);
-      mugMesh.position.set(-0.33, deskTopY + 0.038, 0.06);
-      stationGrp.add(mugMesh);
+      if (!isTuhinDesk) {
+        const mugMesh = new THREE.Mesh(mugGeo, isExecLead ? execGoldMat : ceramicMat);
+        mugMesh.position.set(-0.33, deskTopY + 0.038, 0.06);
+        stationGrp.add(mugMesh);
+      }
+
+      if (isTuhinDesk) {
+        // Dark Walnut Desk Surface Top Overlay
+        const walnutTex = track(createWalnutDeskTexture(maxAnisotropy));
+        const walnutSlab = new THREE.Mesh(
+          track(new THREE.BoxGeometry(1.02, 0.008, 0.72)),
+          track(new THREE.MeshStandardMaterial({ map: walnutTex, roughness: 0.44, metalness: 0.05 }))
+        );
+        walnutSlab.position.set(0, deskTopY + 0.002, -0.01);
+        walnutSlab.receiveShadow = true;
+        stationGrp.add(walnutSlab);
+
+        // Upper Wooden Shelf Bar along Wall Top
+        const upperShelf = new THREE.Mesh(
+          track(new THREE.BoxGeometry(1.12, 0.035, 0.22)),
+          track(new THREE.MeshStandardMaterial({ map: walnutTex, roughness: 0.55 }))
+        );
+        upperShelf.position.set(0, deskTopY + 0.86, -0.27);
+        upperShelf.castShadow = true;
+        stationGrp.add(upperShelf);
+
+        // Black-Framed Islamic Calligraphy Frame ("الله") on Left Wall
+        const calFrameTex = track(createCalligraphyFrameTexture(maxAnisotropy));
+        const calFrame = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.22, 0.28, 0.016)),
+          track(new THREE.MeshStandardMaterial({ map: calFrameTex, roughness: 0.4 }))
+        );
+        calFrame.position.set(-0.39, deskTopY + 0.56, -0.365);
+        calFrame.castShadow = true;
+        stationGrp.add(calFrame);
+
+        // "MUST CHECK BEFORE SUBMIT" Checklist Sheet on Right Wall
+        const mustCheckTex = track(createMustCheckPosterTexture(maxAnisotropy));
+        const mustCheckPoster = new THREE.Mesh(
+          track(new THREE.PlaneGeometry(0.19, 0.27)),
+          track(new THREE.MeshStandardMaterial({ map: mustCheckTex, roughness: 0.52 }))
+        );
+        mustCheckPoster.position.set(0.21, deskTopY + 0.55, -0.368);
+        stationGrp.add(mustCheckPoster);
+
+        // Roster Table Sheet beside Checklist on Far-Right Wall
+        const rosterTex = track(createWallRosterSheetTexture(maxAnisotropy));
+        const rosterPoster = new THREE.Mesh(
+          track(new THREE.PlaneGeometry(0.18, 0.27)),
+          track(new THREE.MeshStandardMaterial({ map: rosterTex, roughness: 0.52 }))
+        );
+        rosterPoster.position.set(0.42, deskTopY + 0.55, -0.368);
+        stationGrp.add(rosterPoster);
+
+        // Small metal wall hook under the roster sheet
+        const wallHook = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.024, 0.01, 0.018)),
+          aluminumMat
+        );
+        wallHook.position.set(0.42, deskTopY + 0.39, -0.362);
+        stationGrp.add(wallHook);
+
+        // Small black hub box (left of monitor base) & black dock pad (right of monitor base)
+        const blackHub = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.11, 0.026, 0.075)),
+          metalFrameMat
+        );
+        blackHub.position.set(-0.22, deskTopY + 0.018, -0.19);
+        stationGrp.add(blackHub);
+
+        const blackDockPad = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.145, 0.018, 0.125)),
+          metalFrameMat
+        );
+        blackDockPad.position.set(0.15, deskTopY + 0.014, -0.17);
+        stationGrp.add(blackDockPad);
+
+        // Left Desk: Colorful Partex Clean Hand Towel Tissue Box + Emerging Tissue Sheet
+        const partexTex = track(createPartexTissueTexture(maxAnisotropy));
+        const partexBox = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.19, 0.095, 0.115)),
+          track(new THREE.MeshStandardMaterial({ map: partexTex, roughness: 0.6 }))
+        );
+        partexBox.position.set(-0.39, deskTopY + 0.052, -0.09);
+        partexBox.rotation.y = 0.08;
+        partexBox.castShadow = true;
+        stationGrp.add(partexBox);
+
+        const tissuePuff = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.085, 0.042, 0.022)),
+          ceramicMat
+        );
+        tissuePuff.position.set(-0.39, deskTopY + 0.115, -0.09);
+        tissuePuff.rotation.x = 0.2;
+        stationGrp.add(tissuePuff);
+
+        // Left Front Desk: Pastel Pink Ceramic Mug
+        const pinkMugMat = track(
+          new THREE.MeshStandardMaterial({ color: 0xf4c7c9, roughness: 0.32, metalness: 0.04 })
+        );
+        const pinkMug = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.038, 0.036, 0.082, 16)),
+          pinkMugMat
+        );
+        pinkMug.position.set(-0.43, deskTopY + 0.046, 0.09);
+        pinkMug.castShadow = true;
+        stationGrp.add(pinkMug);
+        const pinkHandle = new THREE.Mesh(
+          track(new THREE.TorusGeometry(0.02, 0.005, 8, 12, Math.PI)),
+          pinkMugMat
+        );
+        pinkHandle.rotation.z = -Math.PI / 2;
+        pinkHandle.position.set(-0.392, deskTopY + 0.046, 0.09);
+        stationGrp.add(pinkHandle);
+
+        // Right Desk: Light-Blue Apple-Pattern Pen Holder ("PP-19") with White Rim/Base & Pens
+        const appleHolderTex = track(createApplePenHolderTexture(maxAnisotropy));
+        const penHolderBody = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.046, 0.046, 0.12, 18)),
+          track(new THREE.MeshStandardMaterial({ map: appleHolderTex, roughness: 0.45 }))
+        );
+        penHolderBody.position.set(0.35, deskTopY + 0.068, -0.05);
+        penHolderBody.rotation.y = -Math.PI / 2;
+        penHolderBody.castShadow = true;
+        stationGrp.add(penHolderBody);
+
+        const holderBase = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.048, 0.058, 0.014, 18)),
+          ceramicMat
+        );
+        holderBase.position.set(0.35, deskTopY + 0.011, -0.05);
+        stationGrp.add(holderBase);
+
+        const holderRim = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.049, 0.049, 0.01, 18)),
+          ceramicMat
+        );
+        holderRim.position.set(0.35, deskTopY + 0.128, -0.05);
+        stationGrp.add(holderRim);
+
+        [
+          { dx: -0.012, dz: -0.01, col: 0x2563eb, tilt: 0.12 },
+          { dx: 0.01, dz: 0.008, col: 0x1e293b, tilt: -0.14 },
+          { dx: 0.004, dz: -0.014, col: 0xdc2626, tilt: 0.08 },
+        ].forEach((pn) => {
+          const pen = new THREE.Mesh(
+            track(new THREE.CylinderGeometry(0.004, 0.004, 0.065, 6)),
+            track(new THREE.MeshStandardMaterial({ color: pn.col, roughness: 0.4 }))
+          );
+          pen.position.set(0.35 + pn.dx, deskTopY + 0.145, -0.05 + pn.dz);
+          pen.rotation.z = pn.tilt;
+          stationGrp.add(pen);
+        });
+
+        // Far-Right Desk: White Branded MalishaEdu Mug + Small Orange-Cap Bottle
+        const malishaMugTex = track(createMalishaMugTexture(maxAnisotropy));
+        const whiteBrandMug = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.036, 0.034, 0.078, 16)),
+          track(new THREE.MeshStandardMaterial({ map: malishaMugTex, roughness: 0.25 }))
+        );
+        whiteBrandMug.position.set(0.46, deskTopY + 0.044, -0.08);
+        whiteBrandMug.rotation.y = -Math.PI / 2;
+        whiteBrandMug.castShadow = true;
+        stationGrp.add(whiteBrandMug);
+        const whiteHandle = new THREE.Mesh(
+          track(new THREE.TorusGeometry(0.018, 0.0045, 8, 12, Math.PI)),
+          ceramicMat
+        );
+        whiteHandle.rotation.z = -Math.PI / 2;
+        whiteHandle.position.set(0.495, deskTopY + 0.044, -0.08);
+        stationGrp.add(whiteHandle);
+
+        const bottleBody = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.02, 0.02, 0.068, 12)),
+          ceramicMat
+        );
+        bottleBody.position.set(0.48, deskTopY + 0.038, -0.15);
+        stationGrp.add(bottleBody);
+        const bottleOrangeCap = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.021, 0.021, 0.018, 12)),
+          track(new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 }))
+        );
+        bottleOrangeCap.position.set(0.48, deskTopY + 0.081, -0.15);
+        stationGrp.add(bottleOrangeCap);
+      }
 
       // Desk LAN IP Status Indicator Beacon (glows green when Online, dim red/off when Offline)
       const beaconStem = new THREE.Mesh(beaconStemGeo, metalFrameMat);
-      beaconStem.position.set(0.32, deskTopY + 0.022, -0.2);
+      beaconStem.position.set(isTuhinDesk ? -0.34 : 0.32, deskTopY + 0.022, isTuhinDesk ? -0.25 : -0.2);
       stationGrp.add(beaconStem);
       const beaconMat = track(
         new THREE.MeshStandardMaterial({
@@ -3821,7 +4438,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         })
       );
       const beaconOrb = new THREE.Mesh(beaconOrbGeo, beaconMat);
-      beaconOrb.position.set(0.32, deskTopY + 0.068, -0.2);
+      beaconOrb.position.set(isTuhinDesk ? -0.34 : 0.32, deskTopY + 0.068, isTuhinDesk ? -0.25 : -0.2);
       stationGrp.add(beaconOrb);
 
       // 3. Ergonomic Chair at +Z (Distinct High-Back Executive Cognac Leather & Gold Boss Chair for Rakib Sir)
@@ -4159,7 +4776,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     addDoorSignboard('IT Room 1', '#B45309', -3.6, UPPER_Y + 1.82, -4.8, Math.PI / 2);
     addDoorSignboard('IT Room 2', '#1D4ED8', -0.3, UPPER_Y + 1.82, -5.8, 0);
     addDoorSignboard('IT Room 3', '#0E7C5B', 3.0, UPPER_Y + 1.82, -4.9, Math.PI / 2);
-    addDoorSignboard('MD Sir Room', '#059669', 3.0, UPPER_Y + 1.82, -0.85, Math.PI / 2);
+    addDoorSignboard('MD Sir Room', '#059669', 3.0, UPPER_Y + 1.82, -2.15, Math.PI / 2);
     addDoorSignboard('Belkuni 1', '#0284C7', -6.65, UPPER_Y + 1.82, -9.0, 0);
     addDoorSignboard('Belkuni 2', '#0284C7', 6.0, UPPER_Y + 1.82, -9.3, 0);
     addDoorSignboard('Washroom 1', '#0EA5E9', -6.0, UPPER_Y + 1.8, -3.55, Math.PI / 2);
@@ -4478,13 +5095,13 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       { t: 274.5, x: 7.45, y: 0, z: 1.3, yaw: Math.PI / 2, mode: 'assist', room: 'Video Editor Room', activity: 'Checking Tasrif Needs' },
       { t: 277.5, x: 5.15, y: 0, z: 5.1, yaw: 0, mode: 'assist', room: 'Kitchen', activity: 'Checking Kitchen Needs' },
       { t: 281.5, x: -8.6, y: 0, z: 2.7, yaw: -Math.PI / 2, mode: 'assist', room: 'Marketing / Meeting', activity: 'Checking Marketing Needs' },
-      { t: 284.5, x: 1.84, y: 0, z: 2.35, yaw: Math.PI, mode: 'walk', room: 'Stairs (Siri)', activity: 'Going Upstairs for Round' },
-      { t: 286.5, x: 1.84, y: UPPER_Y, z: 0.05, yaw: Math.PI, mode: 'walk', room: 'Upper Terrace', activity: 'Checking IT Rooms' },
-      { t: 288.5, x: 2.55, y: UPPER_Y, z: -0.85, yaw: Math.PI / 2, mode: 'assist', room: 'MD Sir / IT Room 3', activity: 'Asking If Anything Needed' },
+      { t: 284.5, x: 1.84, y: 0, z: 0.38, yaw: Math.PI, mode: 'walk', room: 'Stairs (Siri)', activity: 'Going Upstairs for Round' },
+      { t: 286.5, x: 1.84, y: UPPER_Y, z: -1.75, yaw: Math.PI, mode: 'walk', room: 'Upper Terrace', activity: 'Checking IT Rooms' },
+      { t: 288.5, x: 2.55, y: UPPER_Y, z: -2.15, yaw: Math.PI / 2, mode: 'assist', room: 'MD Sir / IT Room 3', activity: 'Asking If Anything Needed' },
       { t: 291, x: -0.3, y: UPPER_Y, z: -5.45, yaw: Math.PI, mode: 'assist', room: 'IT Room 2', activity: 'Asking If Anything Needed' },
       { t: 293.5, x: -3.15, y: UPPER_Y, z: -4.8, yaw: -Math.PI / 2, mode: 'assist', room: 'IT Room 1 Door', activity: 'Asking If Anything Needed' },
-      { t: 296, x: 1.84, y: UPPER_Y, z: 0.05, yaw: 0, mode: 'walk', room: 'Stairs (Siri)', activity: 'Heading Downstairs' },
-      { t: 297.8, x: 1.84, y: 0, z: 2.35, yaw: Math.PI * 0.65, mode: 'walk', room: 'Lounge', activity: 'Returning to Sofa' },
+      { t: 296, x: 1.84, y: UPPER_Y, z: -1.75, yaw: 0, mode: 'walk', room: 'Stairs (Siri)', activity: 'Heading Downstairs' },
+      { t: 297.8, x: 1.84, y: 0, z: 0.38, yaw: Math.PI * 0.65, mode: 'walk', room: 'Lounge', activity: 'Returning to Sofa' },
       { t: 300, x: 5.05, y: 0, z: 0.86, yaw: 0, mode: 'phone', room: 'Lounge Sofa', activity: 'Using Phone on Sofa' },
     ];
 
@@ -4702,15 +5319,15 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         pts.push({ x: -10.8, y: 0, z: st.deskZ, roomName: 'Marketing Room' });
         pts.push({ x: -10.8, y: 0, z: 2.7, roomName: 'Marketing Room' });
         pts.push({ x: -8.4, y: 0, z: 2.7, roomName: 'Lower Hall' });
-        pts.push({ x: 1.84, y: 0, z: 2.35, roomName: 'Stairs (Siri)' });
-        pts.push({ x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Upper Terrace' });
+        pts.push({ x: 1.84, y: 0, z: 0.38, roomName: 'Stairs (Siri)' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: -1.75, roomName: 'Upper Terrace' });
       } else {
         // Video Editor Room
         pts.push({ x: 7.5, y: 0, z: 1.15, roomName: 'Video Editor Room' });
         pts.push({ x: 6.55, y: 0, z: 1.4, roomName: 'Lower Lounge' });
         pts.push({ x: 4.6, y: 0, z: 2.35, roomName: 'Lower Hall' });
-        pts.push({ x: 1.84, y: 0, z: 2.35, roomName: 'Stairs (Siri)' });
-        pts.push({ x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Upper Terrace' });
+        pts.push({ x: 1.84, y: 0, z: 0.38, roomName: 'Stairs (Siri)' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: -1.75, roomName: 'Upper Terrace' });
       }
       return pts;
     };
@@ -4726,21 +5343,21 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       if (st.roomId === 'it-room-3') {
         pts.push({ x: 3.85, y: UPPER_Y, z: -5.0, roomName: 'IT Room 3' });
         pts.push({ x: 1.84, y: UPPER_Y, z: -4.8, roomName: 'Upper Terrace' });
-        pts.push({ x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Stairs (Siri)' });
-        pts.push({ x: 1.84, y: 0, z: 2.35, roomName: 'Lower Hall' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: -1.75, roomName: 'Stairs (Siri)' });
+        pts.push({ x: 1.84, y: 0, z: 0.38, roomName: 'Lower Hall' });
       } else if (st.roomId === 'it-room-2') {
         pts.push({ x: -0.3, y: UPPER_Y, z: -7.0, roomName: 'IT Room 2' });
         pts.push({ x: -0.3, y: UPPER_Y, z: -5.2, roomName: 'Upper Terrace' });
         pts.push({ x: 1.84, y: UPPER_Y, z: -4.6, roomName: 'Upper Terrace' });
-        pts.push({ x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Stairs (Siri)' });
-        pts.push({ x: 1.84, y: 0, z: 2.35, roomName: 'Lower Hall' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: -1.75, roomName: 'Stairs (Siri)' });
+        pts.push({ x: 1.84, y: 0, z: 0.38, roomName: 'Lower Hall' });
       } else if (st.roomId === 'it-room-1') {
         pts.push({ x: -5.9, y: UPPER_Y, z: -5.9, roomName: 'IT Room 1' });
         pts.push({ x: -3.6, y: UPPER_Y, z: -4.8, roomName: 'IT Room 1' });
         pts.push({ x: -2.3, y: UPPER_Y, z: -4.8, roomName: 'Upper Terrace' });
         pts.push({ x: 1.84, y: UPPER_Y, z: -4.6, roomName: 'Upper Terrace' });
-        pts.push({ x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Stairs (Siri)' });
-        pts.push({ x: 1.84, y: 0, z: 2.35, roomName: 'Lower Hall' });
+        pts.push({ x: 1.84, y: UPPER_Y, z: -1.75, roomName: 'Stairs (Siri)' });
+        pts.push({ x: 1.84, y: 0, z: 0.38, roomName: 'Lower Hall' });
       } else if (st.roomId === 'marketing-room') {
         pts.push({ x: -10.8, y: 0, z: st.deskZ, roomName: 'Marketing Room' });
         pts.push({ x: -10.8, y: 0, z: 2.7, roomName: 'Marketing Room' });
@@ -4752,14 +5369,6 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       }
       return pts;
     };
-
-    const getMdSirToLowerHallPts = (): RouteWaypoint[] => [
-      { x: 7.15, y: UPPER_Y, z: -0.62, roomName: 'MD Sir Room', activityText: 'Leaving Desk' },
-      { x: 3.85, y: UPPER_Y, z: -0.85, roomName: 'MD Sir Room' },
-      { x: 1.84, y: UPPER_Y, z: -0.85, roomName: 'Upper Terrace' },
-      { x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Stairs (Siri)' },
-      { x: 1.84, y: 0, z: 2.35, roomName: 'Lower Hall' },
-    ];
 
     const reversePathToDesk = (exitPts: RouteWaypoint[]): RouteWaypoint[] =>
       [...exitPts].reverse().map((p, idx, arr) => ({
@@ -4792,7 +5401,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       const saffZ = isImam ? -2.85 : saffZCoords[col];
 
       const pts = getRoomToUpperTerracePts(st);
-      pts.push({ x: saffX + 0.35, y: UPPER_Y, z: -1.55, roomName: 'Prayer Area' });
+      pts.push({ x: saffX + 0.35, y: UPPER_Y, z: -1.78, roomName: 'Prayer Area' });
       pts.push({
         x: saffX,
         y: UPPER_Y,
@@ -4824,9 +5433,9 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
     const ovijitPrayerSaffZ = -2.85;
     const ovijitPrayerPts: RouteWaypoint[] = [
       { x: 5.05, y: 0, z: 1.45, roomName: 'Lounge Sofa', activityText: 'Heading to Prayer' },
-      { x: 1.84, y: 0, z: 2.35, roomName: 'Stairs (Siri)' },
-      { x: 1.84, y: UPPER_Y, z: 0.05, roomName: 'Upper Terrace' },
-      { x: 1.45, y: UPPER_Y, z: -1.55, roomName: 'Prayer Area' },
+      { x: 1.84, y: 0, z: 0.38, roomName: 'Stairs (Siri)' },
+      { x: 1.84, y: UPPER_Y, z: -1.75, roomName: 'Upper Terrace' },
+      { x: 1.45, y: UPPER_Y, z: -2.05, roomName: 'Prayer Area' },
       {
         x: ovijitPrayerSaffX,
         y: UPPER_Y,
@@ -4930,28 +5539,6 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
       );
     });
 
-    // MD Sir also walks calmly to Kitchen for Lunch & returns to his room to eat
-    const mdToHall = getMdSirToLowerHallPts();
-    const mdLunchPts: RouteWaypoint[] = [
-      ...mdToHall,
-      ...kitchenSequencePts({ ...mdToHall[mdToHall.length - 1], activityText: 'Returning to MD Sir Room' }),
-      ...reversePathToDesk(mdToHall).slice(1),
-    ];
-    lunchWalkers.push(
-      createArticulatedWalker(
-        'actor-md-sir',
-        'MD Sir',
-        'MD Sir Room',
-        0x1e293b,
-        0x27272a,
-        false,
-        0.6 + lunchQueueOrder.length * 2.15,
-        mdLunchPts,
-        1.58,
-        true
-      )
-    );
-
     // 3) 4:15 PM CLOSING EXIT WALKERS (Reception Khata Sign -> Biometric Fingerprint Scan -> Main Door Exit)
     const closingWalkers: ArticulatedWalker[] = [];
     const exitQueueStations = [...activeEmployeeStations].sort((a, b) =>
@@ -5003,24 +5590,6 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         )
       );
     });
-
-    // MD Sir closing walker
-    closingWalkers.push(
-      createArticulatedWalker(
-        'actor-md-sir',
-        'MD Sir',
-        'MD Sir Room',
-        0x1e293b,
-        0x27272a,
-        false,
-        1.4 + exitQueueStations.length * 1.45,
-        appendCommonExitPts([
-          ...getMdSirToLowerHallPts(),
-          { x: -2.5, y: 0, z: 0.8, roomName: 'Lower Hall' },
-        ]),
-        1.55
-      )
-    );
 
     const ovijitExitBuilt = buildRouteSegments(
       appendCommonExitPts([
@@ -5215,7 +5784,6 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
 
     // Preallocated 3D world positions for live above-head employee name badges (zero GC in tick)
     const headWorldPositions: Record<string, THREE.Vector3> = {
-      'actor-md-sir': new THREE.Vector3(7.15, UPPER_Y + 1.44, -0.62),
       'actor-ovijit': new THREE.Vector3(5.05, 1.36, 0.86),
       'actor-khala': new THREE.Vector3(-0.25, 0.85, 6.75),
     };
@@ -5312,8 +5880,6 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
             off.screenMeshes[m].material = off.activeScreenMat;
           }
         }
-        mdSirPersonGrp.visible = true;
-        mdLunchPlateGrp.visible = false;
         for (let w = 0; w < prayerWalkers.length; w++) {
           prayerWalkers[w].root.visible = false;
           resetWalkerLimbs(prayerWalkers[w]);
@@ -5566,48 +6132,8 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
         }
       }
 
-      // 2a. MD Sir Seated Executive State (Stays in MD Sir Room during Prayer, joins Kitchen for Lunch, exits at 4:15 PM)
-      mdHeadGroup.visible = true;
-      const mdLunchWalker = lunchMode ? lunchWalkerById.get('actor-md-sir') : undefined;
-      const mdCloseWalker = closingMode ? closingWalkerById.get('actor-md-sir') : undefined;
-      let mdSeated = true;
-      let mdEating = false;
-      if (lunchMode && mdLunchWalker) {
-        const localM = phaseElapsed - mdLunchWalker.startDelay;
-        if (localM >= 0 && localM <= mdLunchWalker.totalDuration) {
-          mdSeated = false;
-        } else if (localM > mdLunchWalker.totalDuration) {
-          mdSeated = true;
-          mdEating = true;
-        }
-      } else if (closingMode && mdCloseWalker && phaseElapsed >= mdCloseWalker.startDelay) {
-        mdSeated = false;
-      }
-      mdSirPersonGrp.visible = mdSeated;
-      mdLunchPlateGrp.visible = lunchMode && mdEating;
+      // 2a. MD Sir Room Executive Monitor State
       mdMon.material = closingMode ? screenOffMat : leadScreenMat;
-      if (mdSeated) {
-        headHiddenMap.set('actor-md-sir', mdHeadGroup);
-        if (mdEating) {
-          mdHeadGroup.rotation.set(0.24, Math.sin(elapsed * 1.1) * 0.06, 0);
-          mdRightArm.rotation.x = -0.45 + Math.sin(elapsed * 4.0) * 0.28;
-        } else {
-          mdHeadGroup.rotation.set(0.06, Math.sin(elapsed * 0.8) * 0.1, 0);
-          mdLeftArm.rotation.x = Math.sin(elapsed * 3.2) * 0.05;
-          mdRightArm.rotation.x = Math.cos(elapsed * 3.5) * 0.05;
-        }
-        setActorAnchor('actor-md-sir', 7.15, UPPER_Y + 1.09, -0.62, 0, -1, -0.1);
-        setLiveHeadPos('actor-md-sir', 7.15, UPPER_Y + 1.44, -0.62);
-        liveDirectoryRef.current['actor-md-sir'] = {
-          currentRoom: 'MD Sir Room',
-          activity: mdEating
-            ? 'Eating Lunch in Cabin'
-            : prayerMode
-            ? 'Seated in Cabin'
-            : 'Reviewing Operations',
-          tone: mdEating ? 'amber' : 'emerald',
-        };
-      }
 
       // 2b. Baranda AC Condenser Fans
       const acSpeed = closingMode ? Math.max(0, 1 - phaseElapsed / 4) * 6.5 : 6.5;
@@ -6433,7 +6959,7 @@ export const LiveOffice3DScene: React.FC<LiveOffice3DSceneProps> = ({
   };
 
   const phaseHeaderText = isPrayerActive
-    ? '1:00 PM – 1:08 PM · Jamaat Prayer (MD Sir, Choity & Ovi stay at desks)'
+    ? '1:00 PM – 1:08 PM · Jamaat Prayer (Choity & Ovi stay at desks)'
     : isLunchActive
     ? '1:08 PM – 1:30 PM · Kitchen Lunch (Plate -> Wash Hands -> Rice by Ovijit -> Curry by Khala)'
     : isClosingActive
